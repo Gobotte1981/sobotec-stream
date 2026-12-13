@@ -1,0 +1,11 @@
+{
+  "name": "sobotec-stream",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
