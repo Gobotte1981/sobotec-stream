@@ -41,7 +41,7 @@ function catalogItems(data,includeSources){
  if(!data||!Array.isArray(data.items))throw Error('Keine Katalogeinträge erhalten');
  return {items:data.items.slice(0,200).filter(x=>x&&typeof x.name==='string').map(x=>{
   const result={name:str(x.name),type:str(x.type),description:str(x.description)};
-  if(includeSources&&Array.isArray(x.sources))result.sources=x.sources.slice(0,8).flatMap(s=>{try{const u=new URL(s?.url);return u.protocol==='https:'&&!u.username&&!u.password?[{url:u.href,name:str(s.name),type:str(s.type),mimeType:str(s.mimeType)}]:[]}catch{return []}});
+  if(includeSources)result.sources=[...(typeof x.url==='string'?[{url:x.url,mimeType:x.mimeType,type:x.sourceType}]:[]),...(Array.isArray(x.sources)?x.sources:[])].slice(0,8).flatMap(s=>{try{const u=new URL(s?.url);return u.protocol==='https:'&&!u.username&&!u.password?[{url:u.href,name:str(s.name),type:str(s.type),mimeType:str(s.mimeType)}]:[]}catch{return []}});
   return result
  })};
 }
