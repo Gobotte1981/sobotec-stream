@@ -8,11 +8,11 @@ function json(data,status=200){return Response.json(data,{status,headers:{'Cache
 function str(v){return typeof v==='string'?v.slice(0,160):typeof v==='number'?String(v).slice(0,80):''}
 function resourceName(v){return str(typeof v==='object'&&v!==null?v.name||v.resource||v.id||v.type:v)}
 function safeAddon(raw,base){try{const u=new URL(raw,base);if(!u.pathname.endsWith('.json'))u.pathname=u.pathname.replace(/\/$/,'')+'/mhub-addon.json';return allowed(u.href)?u.href:null}catch{return null}}
-async function boundedJSON(r){
- if(Number(r.headers.get('content-length'))>LIMIT)throw Error('Manifest zu groß');
+async function boundedJSON(r,limit=LIMIT){
+ if(Number(r.headers.get('content-length'))>limit)throw Error('Manifest zu groß');
  const reader=r.body?.getReader();if(!reader)throw Error('Leere Serverantwort');
  const decoder=new TextDecoder();let raw='',total=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT){await reader.cancel();throw Error('Manifest zu groß')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
+ try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();throw Error('Manifest zu groß')}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
  try{return JSON.parse(raw)}catch{throw Error('Server liefert kein JSON-Manifest')}
 }
 async function metadata(target){
@@ -39,7 +39,7 @@ async function metadata(target){
 }
 function catalogItems(data,includeSources){
  if(!data||!Array.isArray(data.items))throw Error('Keine Katalogeinträge erhalten');
- return {items:data.items.slice(0,200).filter(x=>x&&typeof x.name==='string').map(x=>{
+ return {total:data.items.length,truncated:data.items.length>5000||Boolean(data.next||data.nextCursor||data.hasMore),items:data.items.slice(0,5000).filter(x=>x&&typeof x.name==='string').map(x=>{
   const result={name:str(x.name),type:str(x.type),description:str(x.description)};
   if(includeSources)result.sources=[...(typeof x.url==='string'?[{url:x.url,mimeType:x.mimeType,type:x.sourceType}]:[]),...(Array.isArray(x.sources)?x.sources:[])].slice(0,8).flatMap(s=>{try{const u=new URL(s?.url);return u.protocol==='https:'&&!u.username&&!u.password?[{url:u.href,name:str(s.name),type:str(s.type),mimeType:str(s.mimeType)}]:[]}catch{return []}});
   return result
@@ -49,9 +49,9 @@ async function loadCatalog(manifest,type,id){
  if(!allowed(manifest)||new URL(manifest).pathname==='/mhub-site.json'||!segment(type)||!segment(id))throw Error('Ungültiger Add-on-Katalog');
  const m=await metadata(manifest);if(!m.catalogs?.some(c=>c.type===type&&c.id===id))throw Error('Katalog ist nicht im öffentlichen Manifest angegeben');
  const u=new URL('catalog/'+type+'/'+id+'.json',manifest);
- const r=await fetch(u.href,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{Accept:'application/json'}});
+ const r=await fetch(u.href,{redirect:'manual',signal:AbortSignal.timeout(35000),headers:{Accept:'application/json'}});
  if(!r.ok){await r.body?.cancel();throw Error('Katalog antwortet mit HTTP '+r.status)}
- return catalogItems(await boundedJSON(r),manifest===ZDF);
+ return catalogItems(await boundedJSON(r,4*1024*1024),manifest===ZDF);
 }
 export default {async fetch(request,env){
  const u=new URL(request.url);if(!['/api/mhub/manifest','/api/mhub/catalog'].includes(u.pathname))return env.ASSETS.fetch(request);
