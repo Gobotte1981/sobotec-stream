@@ -33,14 +33,16 @@ async function metadata(target){
    return {name:str(data.name),specVersion:str(data.specVersion),siteKind:'addons',addons:data.addons.slice(0,100).flatMap(a=>{const endpoint=safeAddon(a?.url,url);return endpoint?[{name:str(a?.name),url:endpoint,enabled:a?.enabled!==false}]:[]})}
   }
   if(!Array.isArray(data.resources))throw Error('Kein Add-on-Manifest');
-  return {name:str(data.name),resources:[...new Set(data.resources.slice(0,100).map(resourceName).filter(Boolean))],catalogs:Array.isArray(data.catalogs)?data.catalogs.slice(0,50).filter(c=>c&&typeof c==='object').map(c=>({name:str(c.name),id:str(c.id),type:str(c.type)})):[]}
+  return {name:str(data.name),identity:str(data.identity),urlPatterns:Array.isArray(data.urlPatterns)?data.urlPatterns.slice(0,20).map(str).filter(Boolean):[],resources:[...new Set(data.resources.slice(0,100).map(resourceName).filter(Boolean))],catalogs:Array.isArray(data.catalogs)?data.catalogs.slice(0,50).filter(c=>c&&typeof c==='object').map(c=>({name:str(c.name),id:str(c.id),type:str(c.type)})):[]}
  }
  throw Error('Zu viele Weiterleitungen');
 }
+const LIVE_ADDON='https://huhu.to/live/mhub-addon.json';
+function liveId(v){const id=typeof v==='number'&&Number.isSafeInteger(v)?String(v):v;return typeof id==='string'&&/^[A-Za-z0-9_:-]{1,160}$/.test(id)?id:''}
 function catalogItems(data,includeSources){
  if(!data||!Array.isArray(data.items))throw Error('Keine Katalogeinträge erhalten');
  return {total:data.items.length,truncated:data.items.length>5000||Boolean(data.next||data.nextCursor||data.hasMore),items:data.items.slice(0,5000).filter(x=>x&&typeof x.name==='string').map(x=>{
-  const result={name:str(x.name),type:str(x.type),description:str(x.description)};
+  const result={name:str(x.name),type:str(x.type),description:str(x.description)};const id=liveId(x.id);if(id)result.id=id;
   if(includeSources)result.sources=[...(typeof x.url==='string'?[{url:x.url,mimeType:x.mimeType,type:x.sourceType}]:[]),...(Array.isArray(x.sources)?x.sources:[])].slice(0,8).flatMap(s=>{try{const u=new URL(s?.url);return u.protocol==='https:'&&!u.username&&!u.password?[{url:u.href,name:str(s.name),type:str(s.type),mimeType:str(s.mimeType)}]:[]}catch{return []}});
   return result
  })};
@@ -53,9 +55,75 @@ async function loadCatalog(manifest,type,id){
  if(!r.ok){await r.body?.cancel();throw Error('Katalog antwortet mit HTTP '+r.status)}
  return catalogItems(await boundedJSON(r,4*1024*1024),manifest===ZDF);
 }
+
+class LiveError extends Error{constructor(message,status=502){super(message);this.status=status}}
+function httpLiveError(status){
+ if(status===401)return new LiveError('Anbieter verlangt eine gültige Anmeldung (HTTP 401).',401);
+ if(status===403)return new LiveError('Anbieter verweigert den Zugriff (HTTP 403).',403);
+ if(status===428)return new LiveError('Anbieter verlangt eine eigene Konfiguration (HTTP 428).',428);
+ if(status===429)return new LiveError('Anbieter begrenzt die Anfragen (HTTP 429). Bitte später erneut versuchen.',429);
+ return new LiveError('Anbieter antwortet mit HTTP '+status,status===404?404:502);
+}
+function safeHTTPS(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u:null}catch{return null}}
+function requiredHeaders(obj){return !!(obj?.headers&&typeof obj.headers==='object'&&Object.keys(obj.headers).length)}
+function streamResult(obj){
+ const u=safeHTTPS(obj?.url);if(!u||requiredHeaders(obj)||obj?.kind==='website'||obj?.drm||obj?.clientFetch)return null;
+ const f=String(obj.format||'').toLowerCase(),mime=String(obj.mimeType||'').toLowerCase();
+ const type=f==='hls'||/\.m3u8$/i.test(u.pathname)||/mpegurl/.test(mime)?'application/vnd.apple.mpegurl':f==='mp4'||/\.(mp4|m4v)$/i.test(u.pathname)||mime==='video/mp4'?'video/mp4':f==='webm'||/\.webm$/i.test(u.pathname)||mime==='video/webm'?'video/webm':'';
+ return type?{url:u.href,mimeType:type}:null;
+}
+function itemSources(item){
+ if(!item||typeof item!=='object'||item.directory)return [];
+ const own=typeof item.url==='string'?[{url:item.url,format:item.format,mimeType:item.mimeType,headers:item.headers,kind:item.kind,drm:item.drm}]:[];
+ const all=[...own,...(Array.isArray(item.sources)?item.sources:[])];
+ for(const c of (Array.isArray(item.children)?item.children:[]).slice(0,12)){
+  if(c?.directory)continue;
+  if(typeof c?.url==='string')all.push({url:c.url,format:c.format,mimeType:c.mimeType,headers:c.headers,kind:c.kind,drm:c.drm});
+  if(Array.isArray(c?.sources))all.push(...c.sources.slice(0,8))
+ }
+ return all.slice(0,40).filter(s=>s&&s.kind!=='website'&&safeHTTPS(s.url)&&!requiredHeaders(s)&&!s.drm);
+}
+function liveResolveSource(value,patterns){
+ const u=safeHTTPS(value);
+ return !!(u&&HOSTS.has(u.hostname)&&!u.port&&u.pathname.startsWith('/live/play/')&&patterns.some(p=>p==='*/live/play/*'||p==='https://huhu.to/live/play/*'||p==='https://www.huhu.to/live/play/*'));
+}
+async function liveJSON(url){
+ const first=new URL(url);let current=first;const signal=AbortSignal.timeout(20000);
+ for(let i=0;i<3;i++){
+  const r=await fetch(current.href,{redirect:'manual',signal,headers:{Accept:'application/json'}});
+  if([301,302,303,307,308].includes(r.status)){
+   const loc=r.headers.get('location');await r.body?.cancel();let dest;try{dest=new URL(loc,current)}catch{throw new LiveError('Ungültige Weiterleitung.')}
+   if(!loc||dest.protocol!=='https:'||!HOSTS.has(dest.hostname)||dest.port||dest.username||dest.password||dest.pathname!==first.pathname||dest.search!==first.search||dest.hash)throw new LiveError('Nicht unterstützte Weiterleitung beim Anbieter.');
+   current=dest;continue
+  }
+  if(!r.ok){await r.body?.cancel();throw httpLiveError(r.status)}
+  const data=await boundedJSON(r);if(data?.clientFetch)throw new LiveError('Anbieter benötigt eine zusätzliche Client-Fetch-Funktion; derzeit nicht unterstützt.');
+  if(!data||typeof data!=='object'||Array.isArray(data))throw new LiveError('Ungültige Anbieterantwort.');
+  return data
+ }
+ throw new LiveError('Zu viele Weiterleitungen beim Anbieter.');
+}
+async function resolveLive(id){
+ if(!liveId(id))throw new LiveError('Senderkennung fehlt oder ist ungültig.',400);
+ const manifest=await metadata(LIVE_ADDON);
+ if(manifest.identity==='required')throw new LiveError('Der Anbieter verlangt eine gültige Client-Identität.',401);
+ if(!manifest.resources?.includes('item')||!manifest.resources?.includes('resolve'))throw new LiveError('Anbieter stellt die benötigten Live-Ressourcen nicht bereit.');
+ const item=await liveJSON(new URL('item/live/'+encodeURIComponent(id)+'.json',LIVE_ADDON));
+ const sources=itemSources(item);
+ // Fetch only provider-declared public source routes; never proxy the media itself or forward credentials.
+ const source=sources.find(s=>liveResolveSource(s.url,manifest.urlPatterns||[]));
+ if(source){const u=new URL('resolve',LIVE_ADDON);u.searchParams.set('url',source.url);const d=await liveJSON(u);const stream=streamResult(d);if(!stream)throw new LiveError('Anbieter liefert keinen direkt unterstützten oder freigegebenen Stream.');return stream}
+ const direct=sources.map(streamResult).find(Boolean);
+ if(direct)return direct;
+ throw new LiveError('Für diesen Sender wurde keine direkt unterstützte Quelle bereitgestellt.',404);
+}
+
 export default {async fetch(request,env){
- const u=new URL(request.url);if(!['/api/mhub/manifest','/api/mhub/catalog'].includes(u.pathname))return env.ASSETS.fetch(request);
+ const u=new URL(request.url);if(!['/api/mhub/manifest','/api/mhub/catalog','/api/mhub/resolve-live'].includes(u.pathname))return env.ASSETS.fetch(request);
  if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);
+ if(u.pathname==='/api/mhub/resolve-live'){
+  try{return json(await resolveLive(u.searchParams.get('id')))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Anbieter überschritten':e instanceof TypeError?'Anbieter nicht erreichbar':e.message},e instanceof LiveError?e.status:502)}
+ }
  const target=u.searchParams.get('url');if(!allowed(target))return json({error:'Nur bekannte öffentliche MHUB-Manifest-Adressen erlaubt'},400);
  try{return json(u.pathname==='/api/mhub/catalog'?await loadCatalog(target,u.searchParams.get('type'),u.searchParams.get('id')):await metadata(target))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Medienserver überschritten':e instanceof TypeError?'Medienserver nicht erreichbar':e.message},502)}
 }};
