@@ -39,20 +39,22 @@ async function metadata(target){
 }
 const LIVE_ADDON='https://huhu.to/live/mhub-addon.json';
 function liveId(v){const id=typeof v==='number'&&Number.isSafeInteger(v)?String(v):v;return typeof id==='string'&&/^[A-Za-z0-9_:-]{1,160}$/.test(id)?id:''}
+function catalogCursor(v){if(typeof v==='number'&&Number.isSafeInteger(v))v=String(v);return typeof v==='string'&&v.length>0&&v.length<=2048&&!/[\x00-\x1f\x7f]/.test(v)?v:''}
 function catalogItems(data,includeSources){
  if(!data||!Array.isArray(data.items))throw Error('Keine Katalogeinträge erhalten');
- return {total:data.items.length,truncated:data.items.length>5000||Boolean(data.next||data.nextCursor||data.hasMore),items:data.items.slice(0,5000).filter(x=>x&&typeof x.name==='string').map(x=>{
+ const nextCursor=catalogCursor(data.nextCursor);return {total:data.items.length,nextCursor:nextCursor||null,truncated:data.items.length>5000||Boolean(data.next||data.nextCursor||data.hasMore),items:data.items.slice(0,5000).filter(x=>x&&typeof x.name==='string').map(x=>{
   const result={name:str(x.name),type:str(x.type),description:str(x.description)};const id=liveId(x.id);if(id)result.id=id;
   if(includeSources)result.sources=[...(typeof x.url==='string'?[{url:x.url,mimeType:x.mimeType,type:x.sourceType}]:[]),...(Array.isArray(x.sources)?x.sources:[])].slice(0,8).flatMap(s=>{try{const u=new URL(s?.url);return u.protocol==='https:'&&!u.username&&!u.password?[{url:u.href,name:str(s.name),type:str(s.type),mimeType:str(s.mimeType)}]:[]}catch{return []}});
   return result
  })};
 }
-async function loadCatalog(manifest,type,id){
+async function loadCatalog(manifest,type,id,cursor=null){
  if(!allowed(manifest)||new URL(manifest).pathname==='/mhub-site.json'||!segment(type)||!segment(id))throw Error('Ungültiger Add-on-Katalog');
  const m=await metadata(manifest);if(!m.catalogs?.some(c=>c.type===type&&c.id===id))throw Error('Katalog ist nicht im öffentlichen Manifest angegeben');
  const u=new URL('catalog/'+type+'/'+id+'.json',manifest);
+ if(cursor!==null){const next=catalogCursor(cursor);if(!next)throw new Error('Ungültiger Katalog-Cursor');u.searchParams.set('cursor',next)}
  const r=await fetch(u.href,{redirect:'manual',signal:AbortSignal.timeout(35000),headers:{Accept:'application/json'}});
- if(!r.ok){await r.body?.cancel();throw Error('Katalog antwortet mit HTTP '+r.status)}
+ if(!r.ok){await r.body?.cancel();throw httpLiveError(r.status)}
  return catalogItems(await boundedJSON(r,4*1024*1024),manifest===ZDF);
 }
 
@@ -125,5 +127,5 @@ export default {async fetch(request,env){
   try{return json(await resolveLive(u.searchParams.get('id')))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Anbieter überschritten':e instanceof TypeError?'Anbieter nicht erreichbar':e.message},e instanceof LiveError?e.status:502)}
  }
  const target=u.searchParams.get('url');if(!allowed(target))return json({error:'Nur bekannte öffentliche MHUB-Manifest-Adressen erlaubt'},400);
- try{return json(u.pathname==='/api/mhub/catalog'?await loadCatalog(target,u.searchParams.get('type'),u.searchParams.get('id')):await metadata(target))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Medienserver überschritten':e instanceof TypeError?'Medienserver nicht erreichbar':e.message},502)}
+ try{return json(u.pathname==='/api/mhub/catalog'?await loadCatalog(target,u.searchParams.get('type'),u.searchParams.get('id'),u.searchParams.get('cursor')):await metadata(target))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Medienserver überschritten':e instanceof TypeError?'Medienserver nicht erreichbar':e.message},e instanceof LiveError?e.status:502)}
 }};
