@@ -168,7 +168,7 @@ async function vodProviderSource(params){
  let manifest;try{manifest=await metadata(VOD_ADDON)}catch(e){throw new LiveError('VOD-Manifest nicht abrufbar: '+e.message)}
  if(manifest.identity==='required')throw new LiveError('Anbieter verlangt eine gültige Anmeldung.',401);
  if(!manifest.resources.includes('source'))throw new LiveError('Anbieter bietet keine Quellenabfrage an.',404);
- const body={type:kind==='film'?'video':'series',ids:{tmdb:id},name,...(kind==='serie'?{episode:{ids:{},season,episode}}:{})};
+ const body={type:kind==='film'?'movie':'series',ids:{tmdb:id},name,...(kind==='serie'?{episode:{ids:{},season,episode}}:{})};
  const r=await fetch(new URL('mediaurl-source.json',VOD_ADDON),{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
  if(!r.ok){await r.body?.cancel();if(r.status===400)throw new LiveError('VOD-Anfrage vom Anbieter abgelehnt (HTTP 400; Medientyp '+body.type+').',400);if(r.status===404)throw new LiveError('VOD-Quellenroute POST /vod/mediaurl-source.json nicht gefunden (HTTP 404). Anbieterprotokoll prüfen.',404);throw httpLiveError(r.status)}
  const d=await boundedJSON(r);const candidates=d===null?[]:Array.isArray(d)?d:Array.isArray(d?.sources)?d.sources:[d?.source||d];
