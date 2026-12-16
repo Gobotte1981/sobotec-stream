@@ -38,6 +38,7 @@ async function metadata(target){
  }
  throw Error('Zu viele Weiterleitungen');
 }
+const VOD_ADDON='https://huhu.to/vod/mhub-addon.json';
 const LIVE_ADDON='https://huhu.to/live/mhub-addon.json';
 function liveId(v){const id=typeof v==='number'&&Number.isSafeInteger(v)?String(v):v;return typeof id==='string'&&/^[A-Za-z0-9_:-]{1,160}$/.test(id)?id:''}
 function catalogCursor(v){if(typeof v==='number'&&Number.isSafeInteger(v))v=String(v);return typeof v==='string'&&v.length>0&&v.length<=2048&&!/[\x00-\x1f\x7f]/.test(v)?v:''}
@@ -160,7 +161,7 @@ async function vodSearch(params){
  return {items,hasMore:rows.length===24,nextOffset:offset+24};
 }
 export default {async fetch(request,env){
- const u=new URL(request.url);if(u.pathname==='/api/vod/provider-status'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);return json({protocol:2,configured:!!env.VOD_ADDON_URL,resources:['catalog','item','source','subtitle'],message:env.VOD_ADDON_URL?'VOD-Anbieter konfiguriert; Wiedergabe noch nicht geprüft.':'VOD_ADDON_URL fehlt.'})}if(u.pathname==='/api/vod/catalog'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await tmdbCatalog(u.searchParams))}catch(e){return json({error:e.name==='TimeoutError'?'Katalog antwortet zu langsam.':e.message},e instanceof LiveError?e.status:502)}}if(u.pathname==='/api/vod/search'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await vodSearch(u.searchParams))}catch(e){return json({error:e.name==='TimeoutError'?'Mediathek antwortet zu langsam.':e.message},e instanceof LiveError?e.status:502)}}if(!['/api/mhub/manifest','/api/mhub/catalog','/api/mhub/resolve-live'].includes(u.pathname))return env.ASSETS.fetch(request);
+ const u=new URL(request.url);if(u.pathname==='/api/vod/provider-status'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{const manifest=await metadata(VOD_ADDON);return json({protocol:2,configured:true,manifest:VOD_ADDON,resources:manifest.resources,catalogs:manifest.catalogs,message:'Anbieter-Manifest geladen; Wiedergabe noch nicht geprüft.'})}catch(e){return json({protocol:2,configured:true,manifest:VOD_ADDON,error:e.message},502)}}if(u.pathname==='/api/vod/catalog'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await tmdbCatalog(u.searchParams))}catch(e){return json({error:e.name==='TimeoutError'?'Katalog antwortet zu langsam.':e.message},e instanceof LiveError?e.status:502)}}if(u.pathname==='/api/vod/search'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await vodSearch(u.searchParams))}catch(e){return json({error:e.name==='TimeoutError'?'Mediathek antwortet zu langsam.':e.message},e instanceof LiveError?e.status:502)}}if(!['/api/mhub/manifest','/api/mhub/catalog','/api/mhub/resolve-live'].includes(u.pathname))return env.ASSETS.fetch(request);
  if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);
  if(u.pathname==='/api/mhub/resolve-live'){
   try{return json(await resolveLive(u.searchParams.get('id')))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Anbieter überschritten':e instanceof TypeError?'Anbieter nicht erreichbar':e.message},e instanceof LiveError?e.status:502)}
