@@ -173,7 +173,11 @@ async function vodProviderSource(params){
  if(!r.ok){await r.body?.cancel();if(r.status===404)throw new LiveError('VOD-Quellenroute POST /vod/mediaurl-source.json nicht gefunden (HTTP 404). Anbieterprotokoll prüfen.',404);throw httpLiveError(r.status)}
  const d=await boundedJSON(r);const candidates=Array.isArray(d)?d:Array.isArray(d?.sources)?d.sources:[d?.source||d];
  const sources=candidates.slice(0,40).map(streamResult).filter(Boolean);
- if(!sources.length)throw new LiveError('Keine direkt unterstützte Quelle erhalten.',404);
+ if(!sources.length){
+ const keys=v=>v&&typeof v==='object'?Object.keys(v).slice(0,20).filter(k=>/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)):[];
+ const shape=Array.isArray(d)?'Array('+d.length+')':d===null?'null':typeof d;
+ throw new LiveError('Keine unterstützte Quelle. Antworttyp: '+shape+'; Felder: '+keys(d).join(', ')+'; Kandidaten: '+candidates.length+'; Quellfelder: '+keys(candidates[0]).join(', '),404);
+ }
  return {sources};
 }
 
