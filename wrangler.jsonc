@@ -9,5 +9,8 @@
       "/api/*"
     ]
   },
-  "main": "worker.mjs"
+  "main": "worker.mjs",
+  "compatibility_flags": [
+    "fetch_redirect_error"
+  ]
 }
