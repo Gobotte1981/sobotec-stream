@@ -169,8 +169,8 @@ async function vodProviderSource(params){
  if(manifest.identity==='required')throw new LiveError('Anbieter verlangt eine gültige Anmeldung.',401);
  if(!manifest.resources.includes('source'))throw new LiveError('Anbieter bietet keine Quellenabfrage an.',404);
  const body={type:kind==='film'?'movie':'series',ids:{tmdb:id},name,...(kind==='serie'?{season,episode}:{})};
- const r=await fetch(new URL('mhub-source.json',VOD_ADDON),{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
- if(!r.ok){await r.body?.cancel();if(r.status===404)throw new LiveError('VOD-Quellenroute POST /vod/mhub-source.json nicht gefunden (HTTP 404). Anbieterprotokoll prüfen.',404);throw httpLiveError(r.status)}
+ const r=await fetch(new URL('mediahubmx-source.json',VOD_ADDON),{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ if(!r.ok){await r.body?.cancel();if(r.status===404)throw new LiveError('VOD-Quellenroute POST /vod/mediahubmx-source.json nicht gefunden (HTTP 404). Anbieterprotokoll prüfen.',404);throw httpLiveError(r.status)}
  const d=await boundedJSON(r);const candidates=Array.isArray(d)?d:Array.isArray(d?.sources)?d.sources:[d?.source||d];
  const sources=candidates.slice(0,40).map(streamResult).filter(Boolean);
  if(!sources.length)throw new LiveError('Keine direkt unterstützte Quelle erhalten.',404);
