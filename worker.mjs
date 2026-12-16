@@ -165,12 +165,12 @@ async function vodProviderSource(params){
  if(!['film','serie'].includes(kind)||!/^\d{1,12}$/.test(id||''))throw new LiveError('Ungültige Titelkennung.',400);
  const season=Number(params.get('season')||1),episode=Number(params.get('episode')||1);
  if(!Number.isInteger(season)||!Number.isInteger(episode)||season<0||season>999||episode<1||episode>9999)throw new LiveError('Ungültige Folge.',400);
- const manifest=await metadata(VOD_ADDON);
+ let manifest;try{manifest=await metadata(VOD_ADDON)}catch(e){throw new LiveError('VOD-Manifest nicht abrufbar: '+e.message)}
  if(manifest.identity==='required')throw new LiveError('Anbieter verlangt eine gültige Anmeldung.',401);
  if(!manifest.resources.includes('source'))throw new LiveError('Anbieter bietet keine Quellenabfrage an.',404);
  const body={type:kind==='film'?'movie':'series',ids:{tmdb:id},name,...(kind==='serie'?{season,episode}:{})};
  const r=await fetch(new URL('source',VOD_ADDON),{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
- if(!r.ok){await r.body?.cancel();throw httpLiveError(r.status)}
+ if(!r.ok){await r.body?.cancel();if(r.status===404)throw new LiveError('VOD-Quellenroute POST /vod/source nicht gefunden (HTTP 404). Anbieterprotokoll prüfen.',404);throw httpLiveError(r.status)}
  const d=await boundedJSON(r);const candidates=Array.isArray(d)?d:Array.isArray(d?.sources)?d.sources:[d?.source||d];
  const sources=candidates.slice(0,40).map(streamResult).filter(Boolean);
  if(!sources.length)throw new LiveError('Keine direkt unterstützte Quelle erhalten.',404);
