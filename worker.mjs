@@ -144,17 +144,18 @@ async function tmdbCatalog(params){
 async function vodSearch(params){
  const q=(params.get('q')||'').trim(),offset=Number(params.get('offset')||0),kind=params.get('kind')||'film';
  if(!q||q.length>120||!['film','serie'].includes(kind)||!Number.isInteger(offset)||offset<0||offset>2400)throw new LiveError('Ungültige Suchanfrage.',400);
- const body={queries:[{fields:['title','topic'],query:q}],sortBy:'timestamp',sortOrder:'desc',future:false,offset,size:24,duration_min:kind==='film'?3600:1200};
+ const body={queries:[{fields:['title','topic'],query:q}],sortBy:'timestamp',sortOrder:'desc',future:false,offset,size:24,duration_min:kind==='film'?1800:0};
  const r=await fetch('https://mediathekviewweb.de/api/query',{method:'POST',redirect:'error',headers:{'Content-Type':'text/plain',Accept:'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(18000)});
  if(!r.ok){await r.body?.cancel();throw httpLiveError(r.status)}
  const data=await boundedJSON(r,2*1024*1024);const rows=data?.result?.results;
  if(!Array.isArray(rows))throw new LiveError('Mediatheken liefern keine gültige Liste.');
  const items=rows.slice(0,24).flatMap(x=>{
   if(!x||typeof x.title!=='string')return [];
-  const video=[x.url_video_hd,x.url_video,x.url_video_low].find(s=>typeof s==='string'&&safeHTTPS(s)&&/\.(?:mp4|m3u8|webm)(?:$|[?#])/i.test(s));
+  const sources=[['HD',x.url_video_hd],['Standard',x.url_video],['SD',x.url_video_low]].filter(([label,u])=>typeof u==='string'&&safeHTTPS(u)).map(([label,url])=>({label,url})).filter((v,i,a)=>a.findIndex(y=>y.url===v.url)===i);
+  const video=sources[0]?.url;
   const website=typeof x.url_website==='string'&&safeHTTPS(x.url_website)?x.url_website:'';
   if(!video&&!website)return [];
-  return [{title:str(x.title),topic:str(x.topic),channel:str(x.channel),description:typeof x.description==='string'?x.description.slice(0,720):'',duration:Number.isFinite(x.duration)?x.duration:0,date:Number.isFinite(x.timestamp)?x.timestamp:0,url:video||'',website}];
+  return [{title:str(x.title),topic:str(x.topic),channel:str(x.channel),description:typeof x.description==='string'?x.description.slice(0,720):'',duration:Number.isFinite(x.duration)?x.duration:0,date:Number.isFinite(x.timestamp)?x.timestamp:0,url:video||'',sources,website}];
  });
  return {items,hasMore:rows.length===24,nextOffset:offset+24};
 }
