@@ -755,6 +755,25 @@ function openVodOptions(row,actions){
  }
  mobileSheetOpen($('vodSheet'));
 }
+async function playProviderVod(row,button){
+ let season=1,episode=1;
+ if(row.type==='serie'){
+ const a=prompt('Staffel','1');if(a===null)return;
+ const b=prompt('Folge','1');if(b===null)return;
+ season=Number(a);episode=Number(b);
+ if(!Number.isInteger(season)||season<0||!Number.isInteger(episode)||episode<1){$('vodStatus').textContent='Ungültige Staffel oder Folge.';return}
+ }
+ button.disabled=true;button.textContent='Quelle wird geladen …';
+ try{
+ const p=new URLSearchParams({kind:row.type,id:String(row.id),name:row.title,season:String(season),episode:String(episode)});
+ const r=await fetch('/api/vod/provider-source?'+p,{credentials:'omit',signal:AbortSignal.timeout(35000)});
+ const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+ const source=d.sources?.find(x=>valid(x.url));if(!source)throw Error('Keine abspielbare Quelle.');
+ play({title:row.title+(row.type==='serie'?' · S'+season+' E'+episode:''),url:source.url,mimeType:source.mimeType,type:row.type==='serie'?'Serie':'Film',poster:row.poster});
+ }catch(e){$('vodStatus').textContent='VOD: '+e.message;alert('VOD: '+e.message)}
+ finally{button.disabled=false;button.textContent='▶ Abspielen'}
+}
+
 function vodDraw(){
  const root=$('vodGrid');root.replaceChildren();root.classList.toggle('metadataGrid',watchedVodMode());
  for(const row of vodRows){
@@ -772,10 +791,10 @@ function vodDraw(){
   if(row.metadata){const expectedType=row.type==='serie'?'Serie':'Film';const normalize=t=>String(t||'').normalize('NFKC').trim().toLocaleLowerCase('de');const matching=items.filter(m=>m.type===expectedType&&normalize(m.title)===normalize(row.title)&&valid(m.url));for(const m of matching)actions.append(vodButton('▶ Eigene Quelle abspielen',()=>play(m),'primary'));actions.append(vodButton('Mediatheken suchen',()=>{vodSetMode(row.type==='serie'?'serie':'film',row.title)}),vodButton('Eigene Quelle',()=>{show('settings');$('name').value=row.title;$('type').value=expectedType;$('url').value='';$('url').focus()}));}
   if(valid(row.website)){const a=document.createElement('a');a.className='providerLink';a.href=row.website;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.metadata?'TMDB-Details':row.open?'Quelle & Lizenz':'Original-Mediathek';actions.append(a)}
   const direct=actions.querySelector('.primary');
-  const compact=vodButton('▶ Abspielen',()=>{if(direct){direct.click();return} if(row.metadata){vodSetMode(row.type==='serie'?'serie':'film',row.title);return} openVodOptions(row,actions)},'primary vodPlayAlways');
+  const compact=vodButton('▶ Abspielen',()=>{if(direct){direct.click();return} if(row.metadata){playProviderVod(row,compact);return} openVodOptions(row,actions)},'primary vodPlayAlways');
   compact.setAttribute('aria-label',row.title+' – '+(direct?'Abspielen':'Abspielquelle auswählen'));
   card.append(compact);
-  if(!direct){const hint=document.createElement('small');hint.className='vodSourceHint';hint.textContent='Keine direkte Quelle – Mediatheken durchsuchen';card.append(hint)}
+  if(!direct){const hint=document.createElement('small');hint.className='vodSourceHint';hint.textContent='Anbieterquelle beim Abspielen abrufen';card.append(hint)}
   if(row.metadata)card.append(vodButton('Quellen & Details',()=>openVodOptions(row,actions),'vodDetailsAlways'));
   card.append(actions);root.append(card)
  }
