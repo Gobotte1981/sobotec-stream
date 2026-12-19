@@ -18,11 +18,28 @@ struct NovaWebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .default()
         config.userContentController.add(context.coordinator, name: "novaMPV")
+        let server = URL(string: "https://sobotec-stream.sobotec-allround.workers.dev/")!
+        if let file = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web"),
+           let html = try? String(contentsOf: file, encoding: .utf8),
+           let start = html.range(of: "let watchTV=mergePrivateTV(privateTVSeed,"),
+           let end = html.range(of: ",oldPrivateRows,savedPrivateRows)", range: start.upperBound..<html.endIndex) {
+            let catalog = String(html[start.upperBound..<end.lowerBound])
+            let script = """
+            if (location.origin === 'https://sobotec-stream.sobotec-allround.workers.dev') {
+              try {
+                const bundled = \(catalog);
+                const saved = JSON.parse(localStorage.getItem('novaPrivateTvCatalog.v2') || '[]');
+                const merged = new Map(bundled.map(x => [String(x.id), x]));
+                if (Array.isArray(saved)) for (const x of saved) if (x && x.id) merged.set(String(x.id), x);
+                localStorage.setItem('novaPrivateTvCatalog.v2', JSON.stringify([...merged.values()]));
+              } catch(e) { console.error('Catalog initialization', e); }
+            }
+            """
+            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let web = WKWebView(frame: .zero, configuration: config)
         context.coordinator.web = web
-        if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") {
-            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-        }
+        web.load(URLRequest(url: server))
         return web
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
@@ -32,7 +49,8 @@ struct NovaWebView: UIViewRepresentable {
     final class Bridge: NSObject, WKScriptMessageHandler {
         weak var web: WKWebView?
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
+            guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == "sobotec-stream.sobotec-allround.workers.dev",
                   let body = message.body as? [String: String], let raw = body["url"],
                   let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
                   let root = web?.window?.rootViewController else { return }
