@@ -2,6 +2,10 @@ name: NovaStream
 options:
   deploymentTarget:
     iOS: "16.0"
+packages:
+  MPVKit:
+    url: https://github.com/mpvkit/MPVKit.git
+    exactVersion: 1.1.1
 targets:
   NovaStream:
     type: application
@@ -11,6 +15,9 @@ targets:
       - path: Web
         type: folder
         buildPhase: resources
+    dependencies:
+      - package: MPVKit
+        product: MPVKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.sobotec.novastream
@@ -18,6 +25,6 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: NOVA STREAM
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "2"
         SWIFT_VERSION: "5.0"
