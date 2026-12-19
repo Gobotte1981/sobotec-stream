@@ -1050,7 +1050,7 @@ function tvCheckReport(){
  $('tvCheckRefresh').disabled=tvCheckRunning||!due||!tvCheckReady;
  $('tvCheckRefresh').textContent=tvCheckPaused&&due?'Tagesprüfung fortsetzen':'Tagesprüfung (alle 24 h)';
 }
-function redrawTVChecks(){if(tvCheckRefreshTimer)return;tvCheckRefreshTimer=setTimeout(()=>{tvCheckRefreshTimer=null;if(page==='tv'){updateTVVisible();tvCheckReport()}else if(page==='home'&&novaHomeReady)drawHomePosters()},tvCheckRows.length>1000?1000:350)}
+function redrawTVChecks(){if(tvCheckRefreshTimer)return;tvCheckRefreshTimer=setTimeout(()=>{tvCheckRefreshTimer=null;if(page==='tv'){drawTV(false);tvCheckReport()}else if(page==='favorites')renderTVFavorites();else if(page==='home'&&novaHomeReady)drawHomePosters()},tvCheckRows.length>1000?1000:350)}
 function tvCheckRank(m,priority){return (m.url?0:100)+(isTVFavorite(m)?-40:0)+(priority.has(tvCheckKey(m))?-25:0)+(tvCheckState(m)?.status==='ok'?0:5)}
 function queueTVChecks(rows,priority=tvCheckPriorityKeys,force=false){
  rows=rows.filter(germanTV);
@@ -1139,7 +1139,7 @@ function renderTVFavorites(){
  const root=$('savedTV');if(!root)return;root.replaceChildren();
  const {all}=tvCatalogRows(),seen=new Set(),rows=[];
  for(const m of all){
-  if(!isTVFavorite(m))continue;const key=m.id&&tvFavoriteIds.has(m.id)?'id:'+m.id:'url:'+m.url;
+  if(!isTVFavorite(m)||tvCheckState(m)?.status!=='ok'||tvCheckDue(m))continue;const key=m.id&&tvFavoriteIds.has(m.id)?'id:'+m.id:'url:'+m.url;
   if(seen.has(key))continue;seen.add(key);rows.push(m);
  }
  rows.sort((a,b)=>tvCollator.compare(a.title,b.title));
@@ -1167,10 +1167,10 @@ function updateTVVisible(){
   playBtn.hidden=!ok;
  }
 }
-function drawTV(){
+function drawTV(requeue=true){
  const q=$('tvSearch').value.trim().toLocaleLowerCase('de'),qKey=tvName(q),root=$('tvGrid');root.replaceChildren();tvVisibleRows.clear();tvMoreObserver?.disconnect();tvMoreObserver=null;
- const {all}=tvCatalogRows(),eligible=all.filter(m=>!!tvCheckKey(m)),list=q?eligible.filter(m=>m.lowerTitle.includes(q)||(qKey&&m.normalized.includes(qKey))):eligible;
- $('tvCount').textContent=list.length+' deutschsprachige Sender · A–Z';
+ const {all}=tvCatalogRows(),eligible=all.filter(m=>!!tvCheckKey(m)),verified=eligible.filter(m=>tvCheckState(m)?.status==='ok'&&!tvCheckDue(m)),list=q?verified.filter(m=>m.lowerTitle.includes(q)||(qKey&&m.normalized.includes(qKey))):verified;
+ $('tvCount').textContent=list.length+' geprüfte, abspielbare Sender · A–Z';
  const appendRows=(from,to,before=null)=>{const fragment=document.createDocumentFragment();
  for(const m of list.slice(from,to)){
   const card=document.createElement('div');card.className='tvTile tvListRow';
@@ -1183,9 +1183,9 @@ function drawTV(){
  }
  root.insertBefore(fragment,before);updateTVVisible()};
  appendRows(0,tvLimit);
- if(!list.length)root.textContent='Keine Sender gefunden.';
+ if(!list.length)root.textContent=q?'Keine geprüften Sender zur Suche gefunden.':'Noch keine erfolgreich geprüften Sender. Die Prüfung läuft im Hintergrund.';
  if(list.length>tvLimit){const more=providerButton('Weitere 120 Sender anzeigen',()=>{if(page!=='tv'||!more.isConnected)return;const from=tvLimit;tvLimit=Math.min(list.length,tvLimit+120);appendRows(from,tvLimit,more);if(tvLimit>=list.length){tvMoreObserver?.disconnect();more.remove()}});root.append(more);if(typeof IntersectionObserver!=='undefined'){tvMoreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))more.click()},{rootMargin:'250px'});tvMoreObserver.observe(more)}}
- queueTVChecks(eligible,new Set(q?list.map(tvCheckKey):[]));
+ if(requeue)queueTVChecks(eligible,new Set(q?eligible.filter(m=>m.lowerTitle.includes(q)||(qKey&&m.normalized.includes(qKey))).map(tvCheckKey):[]));
 }
 function startPrivateChecks(){if(!tvCheckReady)return;queueTVChecks(tvCatalogRows().all,new Set(),true)}
 function privateListStatus(){const n=tvCatalogRows().all.length;return n+' deutschsprachige Sender · '+(watchTV.length-n)+' aussortiert · nur passende Sender werden geprüft.'}
@@ -1503,7 +1503,7 @@ function drawHomePosters(){
  hero.textContent='▶ Live-TV öffnen';hero.onclick=()=>show('tv');
  for(const [id,kind,label] of [['novaLive','tv','Live-TV']]){
   const root=$(id);root.replaceChildren();
-  let rows=kind==='tv'?tvCatalogRows().all.filter(m=>tvCheckState(m)?.status==='ok').slice(0,3):items.filter(m=>m.type===label&&valid(m.url)).slice(-3).reverse();
+  let rows=kind==='tv'?tvCatalogRows().all.filter(m=>tvCheckState(m)?.status==='ok'&&!tvCheckDue(m)).slice(0,3):items.filter(m=>m.type===label&&valid(m.url)).slice(-3).reverse();
   if(kind!=='tv'&&rows.length<3){const existing=new Set(rows.map(m=>m.title));rows=rows.concat((watchedBackupOnly?vodBackupRows:watchedMetadata).filter(m=>m.type===kind&&!existing.has(m.title)).slice(0,3-rows.length).map(m=>({...m,novaMetadata:true})))}
   for(const m of rows){
    const line=document.createElement('div');line.className='novaRow';const name=document.createElement('strong');name.textContent=m.title;name.title=m.title;
