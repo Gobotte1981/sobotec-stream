@@ -16,6 +16,20 @@ jobs:
           brew install xcodegen
           mkdir -p ios/Web
           cp index.html icon.svg manifest.json sw.js ios/Web/
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          rows = json.loads(Path("Private-Senderliste.json").read_text(encoding="utf-8-sig"))["watchedChannels"]
+          assert len(rows) == 10842 and len({str(x["id"]) for x in rows}) == 10842, "Unexpected catalog count"
+          catalog = json.dumps([{"id":str(x["id"]), "name":x["name"]} for x in rows], ensure_ascii=True).replace("<", "\\u003c")
+          p = Path("ios/Web/index.html")
+          s = p.read_text(encoding="utf-8")
+          marker = "let watchTV=mergePrivateTV(privateTVSeed,oldPrivateRows,savedPrivateRows)"
+          assert s.count(marker) == 1, "Catalog insertion point missing"
+          s = s.replace(marker, "let watchTV=mergePrivateTV(privateTVSeed," + catalog + ",oldPrivateRows,savedPrivateRows)")
+          p.write_text(s, encoding="utf-8")
+          print("Embedded", len(rows), "unique catalog entries")
+          PY
           cd ios
           xcodegen generate
       - name: Compile ARM64
