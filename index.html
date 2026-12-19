@@ -300,7 +300,7 @@ input:focus,select:focus{border-color:#6adfd788;outline:none}
 @media(max-width:720px){#tv .tvControls:has(#tvGenre){grid-template-columns:repeat(2,minmax(0,1fr))}#tvSearch{grid-column:1/-1}}
 
 #savedTV{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}#savedTV .savedTVCard h3{margin:0 0 7px;font-size:16px;overflow-wrap:anywhere}#savedTV .savedTVCard .actions{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}#savedTV .savedTVCard button{flex:1;min-height:44px;margin:0;font-size:13px}
-</style><header><div class="brand"><div class="brandmark" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32"><path d="M9 5l19 11L9 27z" fill="currentColor"/><path d="M3 9v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div><h1>SOBOTEC <span>STREAM</span></h1><small>VERSION 2.36</small></div></div><nav id="nav"><button data-page="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/></svg><span>Start</span></button><button data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3z M9 4v16 M15 4v16"/></svg><span>Mediathek</span></button><button data-page="vod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg><span>Filme &amp; Serien</span></button><button data-page="tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4 M8 23h8"/></svg><span>Live-TV</span></button><button data-page="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Merkliste</span></button><button data-page="providers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg><span>Anbieter</span></button><button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v7H3z M3 13h18v7H3z M7 7h1 M7 16h1"/></svg><span>Server</span></button><button data-page="diagnostics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><span>Diagnose</span></button></nav><div class="sidefoot"><span class="liveDot"></span> Lokale Mediathek</div></header><main><div id="home"><div class="cinemaHomeHero"><div class="cinemaHomeText"><h2>Entdecken</h2><p>Filme, Serien und Live-TV.</p><div class="actions"><button class="primary" data-page="vod">Filme &amp; Serien</button><button data-page="tv">Live-TV</button></div></div><div id="homePosters" class="homePosters" aria-label="Filme entdecken"></div></div><div class="stats"><button data-page="library"><small>MEDIEN</small><strong id="statMedia">0</strong><span>Bibliothek ansehen</span></button><button data-page="favorites"><small>MERKLISTE</small><strong id="statFav">0</strong><span>Deine Favoriten</span></button><button data-page="settings"><small>QUELLEN</small><strong id="statServers">0</strong><span>Server verwalten</span></button></div><section><h2>Weiter ansehen</h2><div class="grid" id="recent"></div></section><section><div class="sectionHead"><h2>Zuletzt hinzugefügt</h2><button data-page="library">Alle ansehen</button></div><div class="grid" id="latest"></div></section></div><section id="library" hidden><div class="sectionHead"><h2>Mediathek</h2><button data-page="settings">+ Medium</button></div><div class="libraryControls"><input id="search" placeholder="Filme und Serien suchen"><select id="filter"><option value="">Alle Kategorien</option><option>Film</option><option>Serie</option><option>Live-TV</option></select><select id="sortMedia" aria-label="Sortierung"><option value="recent">Neueste zuerst</option><option value="az">Titel A–Z</option><option value="za">Titel Z–A</option></select></div><div class="grid" id="items"></div></section><section id="vod" hidden>
+</style><header><div class="brand"><div class="brandmark" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32"><path d="M9 5l19 11L9 27z" fill="currentColor"/><path d="M3 9v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div><h1>SOBOTEC <span>STREAM</span></h1><small>VERSION 2.37</small></div></div><nav id="nav"><button data-page="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/></svg><span>Start</span></button><button data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3z M9 4v16 M15 4v16"/></svg><span>Mediathek</span></button><button data-page="vod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg><span>Filme &amp; Serien</span></button><button data-page="tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4 M8 23h8"/></svg><span>Live-TV</span></button><button data-page="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Merkliste</span></button><button data-page="providers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg><span>Anbieter</span></button><button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v7H3z M3 13h18v7H3z M7 7h1 M7 16h1"/></svg><span>Server</span></button><button data-page="diagnostics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><span>Diagnose</span></button></nav><div class="sidefoot"><span class="liveDot"></span> Lokale Mediathek</div></header><main><div id="home"><div class="cinemaHomeHero"><div class="cinemaHomeText"><h2>Entdecken</h2><p>Filme, Serien und Live-TV.</p><div class="actions"><button class="primary" data-page="vod">Filme &amp; Serien</button><button data-page="tv">Live-TV</button></div></div><div id="homePosters" class="homePosters" aria-label="Filme entdecken"></div></div><div class="stats"><button data-page="library"><small>MEDIEN</small><strong id="statMedia">0</strong><span>Bibliothek ansehen</span></button><button data-page="favorites"><small>MERKLISTE</small><strong id="statFav">0</strong><span>Deine Favoriten</span></button><button data-page="settings"><small>QUELLEN</small><strong id="statServers">0</strong><span>Server verwalten</span></button></div><section><h2>Weiter ansehen</h2><div class="grid" id="recent"></div></section><section><div class="sectionHead"><h2>Zuletzt hinzugefügt</h2><button data-page="library">Alle ansehen</button></div><div class="grid" id="latest"></div></section></div><section id="library" hidden><div class="sectionHead"><h2>Mediathek</h2><button data-page="settings">+ Medium</button></div><div class="libraryControls"><input id="search" placeholder="Filme und Serien suchen"><select id="filter"><option value="">Alle Kategorien</option><option>Film</option><option>Serie</option><option>Live-TV</option></select><select id="sortMedia" aria-label="Sortierung"><option value="recent">Neueste zuerst</option><option value="az">Titel A–Z</option><option value="za">Titel Z–A</option></select></div><div class="grid" id="items"></div></section><section id="vod" hidden>
 <div class="sectionHead"><h2>Filme &amp; Serien</h2><button data-page="library">Meine Mediathek</button></div>
 <div class="vodMobileControls"><div class="vodSegment" aria-label="Medientyp"><button id="vodMobileFilm" type="button" aria-pressed="true">Filme</button><button id="vodMobileSerie" type="button" aria-pressed="false">Serien</button></div><label class="srOnly" for="vodMobileSource">Katalogquelle</label><select id="vodMobileSource" aria-label="Katalogquelle"><option value="watch">WATCHED-Backup</option><option value="media">Öffentliche Mediatheken</option><option value="open">Open Movies</option></select></div><div class="vodTabs" aria-label="Kategorie"><button id="vodWatchFilms" class="primary" aria-pressed="true">Filme</button><button id="vodWatchSeries" aria-pressed="false">Serien</button><button id="vodFilms" aria-pressed="false">Mediathek · Filme</button><button id="vodSeries" aria-pressed="false">Mediathek · Serien</button><button id="vodOpen" aria-pressed="false">Open Movies</button></div>
 <form id="vodForm" class="vodSearch"><input id="vodSearch" placeholder="Filmtitel oder Serie eingeben" aria-label="Titel suchen" maxlength="120" required><button class="primary">Suchen</button></form>
@@ -884,15 +884,17 @@ function saveWatchProgress(){
 async function loadWatchTV(append=false){
  if(watchLoading)return;if(append&&!watchNext){$('tvWatchStatus').textContent='Keine weitere Katalogseite bekannt.';return}
  const controller=new AbortController();watchLoading=controller;watchButtons();
- let cursor=append?watchNext:null,rows=watchTV.slice(),pages=0,partial=false,saved=true,stalled=0;
+ let cursor=append?watchNext:null,pages=0,partial=false,saved=true,stalled=0,lastPublish=0,lastCheckpoint=0;
+ const rowMap=new Map(watchTV.map(m=>[m.id?'id:'+m.id:'title:'+m.title,m]));
+ const publish=(force=false)=>{const now=Date.now();if(force||now-lastPublish>=1800){watchTV=[...rowMap.values()];watchNext=cursor;lastPublish=now;if(page==='tv')redrawTVChecks()}if(force||now-lastCheckpoint>=4000){watchTV=[...rowMap.values()];watchNext=cursor;saved=saveWatchProgress()&&saved;lastCheckpoint=now}};
  const seen=new Set(),pageKeys=new Set();
  $('tvCategory').value='WATCHED';$('tvSearch').value='';$('tvRegion').value='';$('tvAvailability').value='';tvLimit=120;drawTV();
  try{
   do{
    if(controller.signal.aborted)throw new Error('Abruf gestoppt.');
-   if(cursor!==null&&seen.has(cursor)){partial=true;watchNext=null;saveWatchProgress();break}
+   if(cursor!==null&&seen.has(cursor)){partial=true;cursor=null;break}
    if(cursor!==null)seen.add(cursor);
-   $('tvWatchStatus').textContent='Katalogseite '+(pages+1)+' wird geladen … '+rows.length+' Sender erfasst.';
+   $('tvWatchStatus').textContent='Katalogseite '+(pages+1)+' wird geladen … '+rowMap.size+' Sender erfasst.';
    const url=new URL('/api/mhub/catalog',location.origin);url.searchParams.set('url',watchManifest);url.searchParams.set('type','live');url.searchParams.set('id','channels');if(cursor!==null)url.searchParams.set('cursor',cursor);
    const timer=setTimeout(()=>controller.abort(),55000);
    let data;
@@ -901,14 +903,15 @@ async function loadWatchTV(append=false){
    if(!next.length&&!pages&&!append&&!nextCursor)throw Error('Der Katalog hat keine Sender geliefert.');
    const pageKey=JSON.stringify(next.map(x=>x.id?'id:'+x.id:'title:'+x.title).sort());
    if(pageKeys.has(pageKey))stalled++;else{stalled=0;pageKeys.add(pageKey)}
-   rows=mergeWatchRows(rows,next);pages++;cursor=nextCursor;
+   for(const m of next){const key=m.id?'id:'+m.id:'title:'+m.title,old=rowMap.get(key);rowMap.set(key,{...old,...m,languages:tvLanguageValues(m.languages,m.language).length?tvLanguageValues(m.languages,m.language):tvLanguageValues(old?.languages,old?.language),genre:tvDeclaredGenre(m.genre,old?.genre)})}pages++;cursor=nextCursor;
    partial=Boolean(data.truncated&&!cursor)||Boolean(cursor&&seen.has(cursor))||stalled>=3;
    if(partial)cursor=null;
-   watchTV=rows;watchNext=cursor;saved=saveWatchProgress()&&saved;drawTV();
+   publish();
    if(cursor!==null&&!controller.signal.aborted)await new Promise(resolve=>setTimeout(resolve,300));
   }while(cursor!==null);
+  publish(true);
   $('tvWatchStatus').textContent=watchTV.length+' Sender aus WATCHED übernommen · '+pages+' Katalogseiten geladen'+(partial?' · Anbieter meldet weitere Einträge ohne nutzbaren Seitenzeiger oder wiederholt Seiten.':' · Katalogende erreicht.')+(saved?'':' · Speicher voll; neue Einträge nur in dieser Sitzung.');
- }catch(e){$('tvWatchStatus').textContent=(controller.signal.aborted?'Abruf gestoppt oder Zeitlimit erreicht.':'WATCHED-Katalog: '+mhubError(e))+' · '+watchTV.length+' bereits geladene Sender bleiben erhalten.'+(watchNext?' · Abruf fortsetzen möglich.':'')}
+ }catch(e){if(pages)publish(true);$('tvWatchStatus').textContent=(controller.signal.aborted?'Abruf gestoppt oder Zeitlimit erreicht.':'WATCHED-Katalog: '+mhubError(e))+' · '+watchTV.length+' bereits geladene Sender bleiben erhalten.'+(watchNext?' · Abruf fortsetzen möglich.':'')}
  finally{watchLoading=null;watchButtons();if(page==='tv')drawTV()}
 }
 
@@ -925,7 +928,8 @@ function loadTVChecks(){
 }
 const tvChecks=loadTVChecks();
 let tvCheckQueue=[],tvCheckRunning=false,tvCheckPaused=false,tvCheckUntil=0,tvCheckRows=[],tvCheckPriorityKeys=new Set(),tvCheckRefreshTimer=null,tvCheckSaveError=false,tvCheckReady=false,tvCheckDb=null,tvCheckSaveTimer=null,tvCheckPumpTimer=null,tvResolverBusy=false,tvResolverNext=0;
-const tvCheckActive=new Map(),tvCheckDirty=new Map(),TV_CHECK_CONCURRENCY=3;
+const tvCheckActive=new Map(),tvCheckDirty=new Map(),TV_CHECK_CONCURRENCY=5;
+const tvVideoProof=new Map(),tvVideoPending=new Map();let tvProofReused=0;
 function tvCheckMerge(rows){for(const [key,value] of rows){if(typeof key!=='string'||!value||!Number.isFinite(value.time)||!['ok','failed'].includes(value.status)||(value.status==='ok'&&!valid(value.source?.url)))continue;const old=tvChecks.get(key);if(!old||value.time>old.time)tvChecks.set(key,value)}}
 function tvCheckOpenDB(){return new Promise((resolve,reject)=>{
  const request=indexedDB.open('sobotec-tv-daily-v2',1);
@@ -937,7 +941,7 @@ function tvCheckWriteDB(db,entries){return new Promise((resolve,reject)=>{const 
 async function tvCheckInit(){
  try{if(typeof indexedDB!=='undefined'){tvCheckDb=await tvCheckOpenDB();const dbRows=(await tvCheckReadDB(tvCheckDb)).map(x=>[x.key,x.value]),dbMap=new Map(dbRows);const migration=[...tvChecks].filter(([key,value])=>!dbMap.has(key)||value.time>dbMap.get(key).time);tvCheckMerge(dbRows);if(migration.length)await tvCheckWriteDB(tvCheckDb,migration)}}
  catch{tvCheckDb=null}
- finally{tvCheckReady=true;if(page==='tv')drawTV();else if(page==='favorites')renderTVFavorites()}
+ finally{for(const v of tvChecks.values())if(v.status==='ok'&&valid(v.source?.url)&&Date.now()-(v.videoTime||v.time)<TV_CHECK_TTL){const proofTime=v.videoTime||v.time,old=tvVideoProof.get(v.source.url);if(!old||proofTime>old)tvVideoProof.set(v.source.url,proofTime)}tvCheckReady=true;if(page==='tv')drawTV();else if(page==='favorites')renderTVFavorites()}
 }
 async function tvCheckFlush(){
  if(tvCheckSaveTimer){clearTimeout(tvCheckSaveTimer);tvCheckSaveTimer=null}
@@ -1009,14 +1013,14 @@ function tvCheckReport(){
  const keys=new Map();for(const m of tvCheckRows){const k=tvCheckKey(m);if(k)keys.set(k,m)}
  let ok=0,failed=0,due=0,last=0,next=Infinity;const now=Date.now();
  for(const m of keys.values()){const v=tvCheckState(m);if(v?.status==='ok')ok++;if(v?.status==='failed')failed++;if(tvCheckDue(m,now))due++;if(v){last=Math.max(last,v.time);next=Math.min(next,v.time+TV_CHECK_TTL)}}
- $('tvCheckStatus').textContent=ok+' von '+keys.size+' eindeutigen Quellen bestätigt · '+failed+' nicht bestätigt'+(last?' · Letzte Prüfung: '+tvCheckDate(last):'')+(!tvCheckReady?' · Gespeicherte Prüfergebnisse werden geladen.':tvCheckUntil>now?' · Anbieter begrenzt Anfragen; Abfrage dort pausiert.':tvCheckPaused&&due?' · Prüfung angehalten.':due?' · '+due+' ausstehend · '+tvCheckActive.size+' gleichzeitig in Prüfung':Number.isFinite(next)?' · Nächste Prüfung ab '+tvCheckDate(next):'')+(tvCheckSaveError?' · Gerätespeicher voll: Prüfergebnisse konnten nicht dauerhaft gespeichert werden.':'');
+ $('tvCheckStatus').textContent=ok+' von '+keys.size+' eindeutigen Quellen bestätigt · '+failed+' nicht bestätigt'+(last?' · Letzte Prüfung: '+tvCheckDate(last):'')+(!tvCheckReady?' · Gespeicherte Prüfergebnisse werden geladen.':tvCheckUntil>now?' · Anbieter begrenzt Anfragen; Abfrage dort pausiert.':tvCheckPaused&&due?' · Prüfung angehalten.':due?' · '+due+' ausstehend · '+tvCheckActive.size+' gleichzeitig in Prüfung'+(tvProofReused?' · '+tvProofReused+' doppelte Videoabrufe vermieden':''):Number.isFinite(next)?' · Nächste Prüfung ab '+tvCheckDate(next):'')+(tvCheckSaveError?' · Gerätespeicher voll: Prüfergebnisse konnten nicht dauerhaft gespeichert werden.':'');
  $('tvCheckProgress').max=Math.max(1,keys.size);$('tvCheckProgress').value=Math.max(0,keys.size-due);
  $('tvCheckStop').hidden=!tvCheckRunning||tvCheckPaused;
  $('tvCheckRefresh').disabled=tvCheckRunning||!due||!tvCheckReady;
  $('tvCheckRefresh').textContent=tvCheckPaused&&due?'Tagesprüfung fortsetzen':'Tagesprüfung (alle 24 h)';
 }
 function redrawTVChecks(){if(page!=='tv'||tvCheckRefreshTimer)return;tvCheckRefreshTimer=setTimeout(()=>{tvCheckRefreshTimer=null;if(page==='tv')drawTV()},tvCheckRows.length>1000?2500:650)}
-function tvCheckRank(m,priority){return (m.url?0:100)+(priority.has(tvCheckKey(m))?0:20)+(tvCheckState(m)?.status==='ok'?0:5)+(m.genre&&m.genre!==TV_GENRE_UNKNOWN?0:10)}
+function tvCheckRank(m,priority){return (m.url?0:100)+(isTVFavorite(m)?-40:0)+(priority.has(tvCheckKey(m))?-25:0)+(tvCheckState(m)?.status==='ok'?0:5)+(m.genre&&m.genre!==TV_GENRE_UNKNOWN?0:10)}
 function queueTVChecks(rows,priority=tvCheckPriorityKeys){
  tvCheckRows=rows;tvCheckPriorityKeys=priority;const unique=new Map();
  for(const m of rows){const key=tvCheckKey(m);if(!key||!tvCheckDue(m)||tvCheckActive.has(key))continue;const rank=tvCheckRank(m,priority),old=unique.get(key);if(!old||rank<old.rank)unique.set(key,{key,m,rank})}
@@ -1034,6 +1038,15 @@ function pumpTVChecks(){
   const controller=new AbortController();tvCheckActive.set(job.key,{...job,controller});tvCheckRunning=true;runTVCheck(job,controller);
  }
 }
+async function probeTVOnce(source,signal){
+ const key=source.url,now=Date.now(),confirmed=tvVideoProof.get(key);
+ if(signal.aborted)throw tvCheckError('Videoprüfung abgebrochen');
+ if(confirmed&&now-confirmed<TV_CHECK_TTL&&confirmed<=now){tvProofReused++;return confirmed}
+ const pending=tvVideoPending.get(key);
+ if(pending){const time=await pending;if(signal.aborted)throw tvCheckError('Videoprüfung abgebrochen');tvProofReused++;return time}
+ const p=(async()=>{await probeTVVideo(source,signal);const time=Date.now();tvVideoProof.set(key,time);return time})();tvVideoPending.set(key,p);
+ try{return await p}finally{if(tvVideoPending.get(key)===p)tvVideoPending.delete(key)}
+}
 async function runTVCheck(job,controller){
  const isResolver=!job.m.url;let resolving=isResolver,timer=null;
  if(resolving)tvResolverBusy=true;
@@ -1043,7 +1056,7 @@ async function runTVCheck(job,controller){
   const source=await checkTVSource(job.m,controller.signal);clearTimeout(timer);releaseResolver();
   if(controller.signal.aborted)throw tvCheckError('Quellenprüfung: Zeitlimit');
   timer=setTimeout(()=>controller.abort(),11000);
-  await probeTVVideo(source,controller.signal);saveTVCheck(job.key,{status:'ok',source,time:Date.now()});
+  const videoTime=await probeTVOnce(source,controller.signal);saveTVCheck(job.key,{status:'ok',source,time:videoTime,videoTime});
  }catch(e){
   if(e.status===429&&isResolver){tvCheckUntil=Date.now()+60000;tvCheckQueue.push(job)}
   else if(!(controller.signal.aborted&&tvCheckPaused)){
