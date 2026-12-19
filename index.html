@@ -936,7 +936,7 @@ async function loadWatchTV(){
  $('tvWatchStatus').textContent=privateListStatus();
  tvCheckPaused=false;tvQueueStamp=0;$('tvSearch').value='';tvLimit=120;if(page==='tv')drawTV();else show('tv');
 }
-const TV_CHECK_TTL=24*60*60*1000,TV_CHECK_STORAGE='novaPrivateTvChecks.de.v2';
+const TV_CHECK_TTL=24*60*60*1000,TV_CHECK_STORAGE='novaPrivateTvChecks.de.v3';
 function loadTVChecks(){
  const saved=read(TV_CHECK_STORAGE,[]),checks=new Map();
  if(Array.isArray(saved))for(const entry of saved){
@@ -956,7 +956,7 @@ let tvCheckReportTimer=null,tvQueueStamp=0;
 const tvVideoProof=new Map(),tvVideoPending=new Map();let tvProofReused=0;
 function tvCheckMerge(rows){for(const [key,value] of rows){if(typeof key!=='string'||!value||!Number.isFinite(value.time)||!['ok','failed'].includes(value.status)||(value.status==='ok'&&!valid(value.source?.url)))continue;const old=tvChecks.get(key);if(!old||value.time>old.time)tvChecks.set(key,value)}}
 function tvCheckOpenDB(){return new Promise((resolve,reject)=>{
- const request=indexedDB.open('nova-private-tv-de-v2',1);
+ const request=indexedDB.open('nova-private-tv-de-v3',1);
  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('checks'))request.result.createObjectStore('checks',{keyPath:'key'})};
  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Speicher blockiert'));
 })}
@@ -1152,9 +1152,10 @@ function renderTVFavorites(){
  if(!rows.length)root.textContent='Noch keine Live-TV-Sender gemerkt.';
 }
 let tvCatalogMemo=null;
+function germanTV(m){const t=String(m.title||'').toUpperCase().trim();const p=t.match(/^(?:4K\s+)?(?:\[|\()?([A-Z]{2,10})(?:\]|\)|\s*[:|])/);if(p&&Object.hasOwn(tvCountryLanguages,p[1]))return tvCountryLanguages[p[1]]==='de';return /^(?:DAS ERSTE|ARD\b|ZDF|3\s*SAT|ARTE\b|KIKA|PHOENIX|TAGESSCHAU|ONE\b|BR\b|HR\b|MDR\b|NDR\b|WDR\b|SWR\b|RBB\b|SR\b|RADIO BREMEN|RTL|SUPER RTL|SAT[ .]*1|PRO[ .]*(?:7|SIEBEN)|VOX|KABEL|DMAX|NITRO|SIXX|TELE\s*5|TLC|HGTV|SPORT\s*1|EUROSPORT|MAGENTA|DAZN|SKY\s+(?:SPORT|BUNDESLIGA|CINEMA|ATLANTIC|KRIMI|ONE|ACTION|1\b|COMEDY|DOCUMENTARIES|NATURE|SHOWCASE)|ORF|SRF|SERVUS|PULS\s*[48]|13TH STREET|COMEDY CENTRAL|DISNEY CHANNEL|NICK|TOGGO|WELT\b|N[ -]?TV|DELUXE MUSIC|BIBEL TV|ANIXE|QVC|HSE\b|JUWELO|CHANNEL\s*21|GEO TELEVISION|WARNER TV|UNIVERSAL TV|SYFY|HISTORY|DISCOVERY|NATIONAL GEOGRAPHIC|DF1|MORE THAN SPORTS|MS SPORT|SCHLAGER|DEUTSCHES MUSIK|N24 DOKU|ROMANCE TV|HEIMATKANAL|KINO WELT|KINOWELT|AXN|SONY CHANNEL)/.test(t);}
 function tvCatalogRows(){
  if(tvCatalogMemo?.watch===watchTV)return tvCatalogMemo;
- const all=watchTV.filter(x=>watchLiveId(x.id)).map(x=>({...x,resolvable:true,type:'Live-TV',normalized:tvName(x.title),lowerTitle:x.title.toLocaleLowerCase('de')})).sort((a,b)=>tvCollator.compare(a.title,b.title)||tvCollator.compare(a.id,b.id));
+ const all=watchTV.filter(x=>watchLiveId(x.id)&&germanTV(x)).map(x=>({...x,resolvable:true,type:'Live-TV',normalized:tvName(x.title),lowerTitle:x.title.toLocaleLowerCase('de')})).sort((a,b)=>tvCollator.compare(a.title,b.title)||tvCollator.compare(a.id,b.id));
  tvCatalogMemo={watch:watchTV,watched:all,all};return tvCatalogMemo;
 }
 let tvVisibleRows=new Map(),tvMoreObserver=null;
@@ -1168,7 +1169,7 @@ function updateTVVisible(){
 function drawTV(){
  const q=$('tvSearch').value.trim().toLocaleLowerCase('de'),qKey=tvName(q),root=$('tvGrid');root.replaceChildren();tvVisibleRows.clear();tvMoreObserver?.disconnect();tvMoreObserver=null;
  const {all}=tvCatalogRows(),eligible=all.filter(m=>!!tvCheckKey(m)),list=q?eligible.filter(m=>m.lowerTitle.includes(q)||(qKey&&m.normalized.includes(qKey))):eligible;
- $('tvCount').textContent=list.length+' Sender · A–Z';
+ $('tvCount').textContent=list.length+' deutschsprachige Sender · A–Z';
  const appendRows=(from,to,before=null)=>{const fragment=document.createDocumentFragment();
  for(const m of list.slice(from,to)){
   const card=document.createElement('div');card.className='tvTile tvListRow';
