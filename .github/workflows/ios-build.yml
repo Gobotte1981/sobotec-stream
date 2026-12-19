@@ -1,4 +1,4 @@
-name: NOVA STREAM iOS
+name: Zenser Live Sport iOS
 on:
   workflow_dispatch:
   push:
@@ -30,6 +30,10 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("Embedded", len(rows), "unique catalog entries")
           PY
+          mkdir -p ios/Assets.xcassets/AppIcon.appiconset
+          sips -s format png -z 1024 1024 AppIcon.png --out ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          printf '%s' '{"info":{"author":"xcode","version":1}}' > ios/Assets.xcassets/Contents.json
+          printf '%s' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > ios/Assets.xcassets/AppIcon.appiconset/Contents.json
           cd ios
           xcodegen generate
       - name: Compile ARM64
