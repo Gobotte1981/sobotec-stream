@@ -1,0 +1,34 @@
+name: NOVA STREAM iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare project
+        run: |
+          brew install xcodegen
+          mkdir -p ios/Web
+          cp index.html icon.svg manifest.json sw.js ios/Web/
+          cd ios
+          xcodegen generate
+      - name: Compile ARM64
+        run: |
+          xcodebuild -project ios/NovaStream.xcodeproj -scheme NovaStream -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package
+        run: |
+          mkdir -p build/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/NovaStream.app build/Payload/
+          cd build
+          zip -qry NOVA-STREAM.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-STREAM-unsigned
+          path: build/NOVA-STREAM.ipa
+          if-no-files-found: error
