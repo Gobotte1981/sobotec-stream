@@ -1053,6 +1053,7 @@ function tvCheckReport(){
 function redrawTVChecks(){if(tvCheckRefreshTimer)return;tvCheckRefreshTimer=setTimeout(()=>{tvCheckRefreshTimer=null;if(page==='tv'){updateTVVisible();tvCheckReport()}else if(page==='home'&&novaHomeReady)drawHomePosters()},tvCheckRows.length>1000?1000:350)}
 function tvCheckRank(m,priority){return (m.url?0:100)+(isTVFavorite(m)?-40:0)+(priority.has(tvCheckKey(m))?-25:0)+(tvCheckState(m)?.status==='ok'?0:5)}
 function queueTVChecks(rows,priority=tvCheckPriorityKeys,force=false){
+ rows=rows.filter(germanTV);
  const unchanged=!force&&tvCheckQueue.length>0&&Date.now()-tvQueueStamp<60000&&rows.length===tvCheckRows.length&&rows.every((m,i)=>m===tvCheckRows[i])&&priority.size===tvCheckPriorityKeys.size&&[...priority].every(k=>tvCheckPriorityKeys.has(k));
  if(unchanged){tvCheckReport();pumpTVChecks();return}
  tvCheckRows=rows;tvCheckPriorityKeys=priority;tvQueueStamp=Date.now();const unique=new Map();
@@ -1155,7 +1156,7 @@ let tvCatalogMemo=null;
 function germanTV(m){const t=String(m.title||'').toUpperCase().trim();const p=t.match(/^(?:4K\s+)?(?:\[|\()?([A-Z]{2,10})(?:\]|\)|\s*[:|])/);if(p&&Object.hasOwn(tvCountryLanguages,p[1]))return tvCountryLanguages[p[1]]==='de';return /^(?:DAS ERSTE|ARD\b|ZDF|3\s*SAT|ARTE\b|KIKA|PHOENIX|TAGESSCHAU|ONE\b|BR\b|HR\b|MDR\b|NDR\b|WDR\b|SWR\b|RBB\b|SR\b|RADIO BREMEN|RTL|SUPER RTL|SAT[ .]*1|PRO[ .]*(?:7|SIEBEN)|VOX|KABEL|DMAX|NITRO|SIXX|TELE\s*5|TLC|HGTV|SPORT\s*1|EUROSPORT|MAGENTA|DAZN|SKY\s+(?:SPORT|BUNDESLIGA|CINEMA|ATLANTIC|KRIMI|ONE|ACTION|1\b|COMEDY|DOCUMENTARIES|NATURE|SHOWCASE)|ORF|SRF|SERVUS|PULS\s*[48]|13TH STREET|COMEDY CENTRAL|DISNEY CHANNEL|NICK|TOGGO|WELT\b|N[ -]?TV|DELUXE MUSIC|BIBEL TV|ANIXE|QVC|HSE\b|JUWELO|CHANNEL\s*21|GEO TELEVISION|WARNER TV|UNIVERSAL TV|SYFY|HISTORY|DISCOVERY|NATIONAL GEOGRAPHIC|DF1|MORE THAN SPORTS|MS SPORT|SCHLAGER|DEUTSCHES MUSIK|N24 DOKU|ROMANCE TV|HEIMATKANAL|KINO WELT|KINOWELT|AXN|SONY CHANNEL)/.test(t);}
 function tvCatalogRows(){
  if(tvCatalogMemo?.watch===watchTV)return tvCatalogMemo;
- const all=watchTV.filter(x=>watchLiveId(x.id)&&germanTV(x)).map(x=>({...x,resolvable:true,type:'Live-TV',normalized:tvName(x.title),lowerTitle:x.title.toLocaleLowerCase('de')})).sort((a,b)=>tvCollator.compare(a.title,b.title)||tvCollator.compare(a.id,b.id));
+ const all=watchTV.filter(x=>watchLiveId(x.id)&&germanTV(x)).map(x=>({...x,resolvable:true,type:'Live-TV',normalized:tvName(x.title),lowerTitle:x.title.toLocaleLowerCase('de')})).sort((a,b)=>tvCollator.compare(tvAlphaName(a.title),tvAlphaName(b.title))||tvCollator.compare(a.id,b.id));
  tvCatalogMemo={watch:watchTV,watched:all,all};return tvCatalogMemo;
 }
 let tvVisibleRows=new Map(),tvMoreObserver=null;
@@ -1175,7 +1176,7 @@ function drawTV(){
   const card=document.createElement('div');card.className='tvTile tvListRow';
   const head=document.createElement('div');head.className='tvHeader';
   const title=document.createElement('strong');title.textContent=m.title;const label=document.createElement('small');head.append(title,label);
-  const b=providerButton('▶ Abspielen',()=>playCheckedTV(m));b.className='primary tvDirect';b.setAttribute('aria-label',m.title+' abspielen');
+  const b=providerButton('▶ Abspielen',()=>playCheckedTV(m));b.className='primary tvDirect';b.hidden=tvCheckState(m)?.status!=='ok';b.setAttribute('aria-label',m.title+' abspielen');
   const a=document.createElement('div');a.className='tvActions';
   const saved=isTVFavorite(m),mark=providerButton(saved?'♥ Gemerkt':'♡ Merken',()=>toggleTVFavorite(m));mark.setAttribute('aria-pressed',String(saved));mark.setAttribute('aria-label',(saved?'Aus Merkliste entfernen: ':'Merken: ')+m.title);a.append(mark);
   card.append(head,b,a);fragment.append(card);tvVisibleRows.set(tvCheckKey(m),{m,label,playBtn:b});
@@ -1187,14 +1188,14 @@ function drawTV(){
  queueTVChecks(eligible,new Set(q?list.map(tvCheckKey):[]));
 }
 function startPrivateChecks(){if(!tvCheckReady)return;queueTVChecks(tvCatalogRows().all,new Set(),true)}
-function privateListStatus(){const msg=watchTV.length+' eindeutige Sender in der privaten Senderliste.';return msg+(watchTV.length<=300?' Der frühere große Katalog ist auf diesem Gerät nicht gespeichert; er kann als private JSON-Datei ergänzt werden.':' Gespeicherter Katalog und ZIP-Sender zusammengeführt.')}
+function privateListStatus(){const n=tvCatalogRows().all.length;return n+' deutschsprachige Sender · '+(watchTV.length-n)+' aussortiert · nur passende Sender werden geprüft.'}
 $('tvSearch').oninput=()=>{tvLimit=120;drawTV()};
 $('tvWatchLoad').onclick=()=>loadWatchTV();
 $('tvImportPrivate').onclick=()=>$('tvPrivateFile').click();
 $('tvPrivateFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>20*1024*1024)throw Error('Datei zu groß');const d=JSON.parse(await f.text()),rows=Array.isArray(d)?d:d.watchedChannels||d.items;if(!Array.isArray(rows))throw Error('Keine Senderliste gefunden');const imported=mergePrivateTV(rows);if(!imported.length)throw Error('Keine gültigen Senderkennungen');const before=watchTV.length;watchTV=mergePrivateTV(watchTV,imported);const saved=savePrivateTV();$('tvWatchStatus').textContent=(watchTV.length-before)+' neue Sender · '+watchTV.length+' insgesamt'+(saved?'':' · Speicherung nicht möglich');tvLimit=120;drawTV()}catch(err){$('tvWatchStatus').textContent='Import: '+err.message}finally{e.target.value=''}};
 
 function makeTVBackup(){
- return {format:'sobotec-live-tv-backup',version:1,sourceType:'Private Senderliste',channelCount:watchTV.length,items:[],favoriteChannels:tvFavoriteRows,favoriteUrls:[],watchedChannels:watchTV.map(m=>({name:m.title,id:m.id,type:'live',playbackVerified:tvCheckState({id:m.id,resolvable:true})?.status==='ok'}))};
+ return {format:'sobotec-live-tv-backup',version:1,sourceType:'Private Senderliste',channelCount:tvCatalogRows().all.length,items:[],favoriteChannels:tvFavoriteRows,favoriteUrls:[],watchedChannels:tvCatalogRows().all.map(m=>({name:m.title,id:m.id,type:'live',playbackVerified:tvCheckState({id:m.id,resolvable:true})?.status==='ok'}))};
 }
 function tvExportFile(name,text,type){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 $('tvExportJson').onclick=()=>{const backup=makeTVBackup();tvExportFile('Private-Senderliste.json',JSON.stringify(backup,null,2),'application/json;charset=utf-8');$('tvWatchStatus').textContent=backup.watchedChannels.length+' private Sendereinträge exportiert.'};
