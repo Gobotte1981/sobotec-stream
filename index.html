@@ -1060,7 +1060,7 @@ function tvCheckReport(){
  $('tvCheckRefresh').disabled=tvCheckRunning||!due||!tvCheckReady;
  $('tvCheckRefresh').textContent=tvCheckPaused&&due?'Tagesprüfung fortsetzen':'Tagesprüfung (alle 24 h)';
 }
-function redrawTVChecks(){if(tvCheckRefreshTimer)return;tvCheckRefreshTimer=setTimeout(()=>{tvCheckRefreshTimer=null;if(page==='tv'){updateTVVisible();tvCheckReport()}else if(page==='favorites')renderTVFavorites();else if(page==='home'&&novaHomeReady)drawHomePosters()},tvCheckRows.length>1000?1500:500)}
+function redrawTVChecks(){if(tvCheckRefreshTimer)return;tvCheckRefreshTimer=setTimeout(()=>{tvCheckRefreshTimer=null;if(page==='tv'){if($('tvPlaybackFilter')?.value==='ok')drawTV(false);else updateTVVisible();tvCheckReport()}else if(page==='favorites')renderTVFavorites();else if(page==='home'&&novaHomeReady)drawHomePosters()},tvCheckRows.length>1000?1500:500)}
 function tvCheckRank(m,priority){return (m.url?0:100)+(isTVFavorite(m)?-40:0)+(priority.has(tvCheckKey(m))?-25:0)+(tvCheckState(m)?.status==='ok'?0:5)}
 function queueTVChecks(rows,priority=tvCheckPriorityKeys,force=false){
  rows=rows.filter(m=>!!tvCheckKey(m));
