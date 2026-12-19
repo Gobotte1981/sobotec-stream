@@ -936,7 +936,7 @@ async function loadWatchTV(){
  $('tvWatchStatus').textContent=privateListStatus();
  tvCheckPaused=false;tvQueueStamp=0;$('tvSearch').value='';tvLimit=120;if(page==='tv')drawTV();else show('tv');
 }
-const TV_CHECK_TTL=24*60*60*1000,TV_CHECK_STORAGE='novaPrivateTvChecks.v1';
+const TV_CHECK_TTL=24*60*60*1000,TV_CHECK_STORAGE='novaPrivateTvChecks.de.v2';
 function loadTVChecks(){
  const saved=read(TV_CHECK_STORAGE,[]),checks=new Map();
  if(Array.isArray(saved))for(const entry of saved){
@@ -956,7 +956,7 @@ let tvCheckReportTimer=null,tvQueueStamp=0;
 const tvVideoProof=new Map(),tvVideoPending=new Map();let tvProofReused=0;
 function tvCheckMerge(rows){for(const [key,value] of rows){if(typeof key!=='string'||!value||!Number.isFinite(value.time)||!['ok','failed'].includes(value.status)||(value.status==='ok'&&!valid(value.source?.url)))continue;const old=tvChecks.get(key);if(!old||value.time>old.time)tvChecks.set(key,value)}}
 function tvCheckOpenDB(){return new Promise((resolve,reject)=>{
- const request=indexedDB.open('nova-private-tv-zip-v1',1);
+ const request=indexedDB.open('nova-private-tv-de-v2',1);
  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('checks'))request.result.createObjectStore('checks',{keyPath:'key'})};
  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Speicher blockiert'));
 })}
