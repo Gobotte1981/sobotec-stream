@@ -12,6 +12,7 @@ targets:
     platform: iOS
     sources:
       - Sources
+      - path: Assets.xcassets
       - path: Web
         type: folder
         buildPhase: resources
@@ -22,6 +23,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.sobotec.novastream
         GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Zenser Live Sport
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
