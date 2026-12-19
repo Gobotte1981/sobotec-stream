@@ -25,7 +25,7 @@ async function metadata(target){
    const loc=r.headers.get('location');await r.body?.cancel();if(!loc)throw Error('Weiterleitung ohne Ziel');
    const dest=new URL(loc,url).href;if(!allowed(dest))throw Error('Weiterleitung außerhalb der erlaubten öffentlichen Manifest-Adressen');url=dest;continue
   }
-  if(!r.ok){await r.body?.cancel();throw Error('Medienserver antwortet mit HTTP '+r.status)}
+  if(!r.ok){await r.body?.cancel();if(target===LIVE_ADDON)throw httpLiveError(r.status);throw Error('Medienserver antwortet mit HTTP '+r.status)}
   const data=await boundedJSON(r);if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Ungültiges Manifest');
   if(new URL(url).pathname==='/mhub-site.json'){
    if(!Array.isArray(data.addons)){
@@ -109,9 +109,16 @@ async function liveJSON(url){
  throw new LiveError('Zu viele Weiterleitungen beim Anbieter.');
 }
 async function liveStage(stage,fn){try{return await fn()}catch(err){if(err instanceof LiveError&&err.status===404){const message=stage==='item'?'Senderkennung beim Anbieter nicht mehr vorhanden (HTTP 404).':stage==='resolve'?'Anbieter stellt für diesen Sender aktuell keine Stream-Adresse bereit (HTTP 404).':'Anbieterressource nicht verfügbar (HTTP 404).';const error=new LiveError(message,404);error.stage=stage;throw error}throw err}}
+let liveManifestCache=null,liveManifestInFlight=null;
+async function liveManifest(){
+ if(liveManifestCache&&Date.now()<liveManifestCache.expires)return liveManifestCache.data;
+ if(liveManifestInFlight)return liveManifestInFlight;
+ const pending=metadata(LIVE_ADDON).then(data=>{liveManifestCache={data,expires:Date.now()+60000};return data});liveManifestInFlight=pending;
+ try{return await pending}finally{if(liveManifestInFlight===pending)liveManifestInFlight=null}
+}
 async function resolveLive(id){
  if(!liveId(id))throw new LiveError('Senderkennung fehlt oder ist ungültig.',400);
- const manifest=await metadata(LIVE_ADDON);
+ const manifest=await liveManifest();
  if(manifest.identity==='required')throw new LiveError('Der Anbieter verlangt eine gültige Client-Identität.',401);
  if(!manifest.resources?.includes('item')||!manifest.resources?.includes('resolve'))throw new LiveError('Anbieter stellt die benötigten Live-Ressourcen nicht bereit.');
  const item=await liveStage('item',()=>liveJSON(new URL('item/live/'+encodeURIComponent(id)+'.json',LIVE_ADDON)));
