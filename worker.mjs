@@ -79,14 +79,14 @@ function streamResult(obj){
 }
 function itemSources(item){
  if(!item||typeof item!=='object'||item.directory)return [];
- const own=typeof item.url==='string'?[{url:item.url,format:item.format,mimeType:item.mimeType,headers:item.headers,kind:item.kind,drm:item.drm}]:[];
+ const own=typeof item.url==='string'?[{url:item.url,format:item.format,mimeType:item.mimeType,headers:item.headers,kind:item.kind,drm:item.drm,clientFetch:item.clientFetch}]:[];
  const all=[...own,...(Array.isArray(item.sources)?item.sources:[])];
  for(const c of (Array.isArray(item.children)?item.children:[]).slice(0,12)){
   if(c?.directory)continue;
-  if(typeof c?.url==='string')all.push({url:c.url,format:c.format,mimeType:c.mimeType,headers:c.headers,kind:c.kind,drm:c.drm});
+  if(typeof c?.url==='string')all.push({url:c.url,format:c.format,mimeType:c.mimeType,headers:c.headers,kind:c.kind,drm:c.drm,clientFetch:c.clientFetch});
   if(Array.isArray(c?.sources))all.push(...c.sources.slice(0,8))
  }
- return all.slice(0,40).filter(s=>s&&s.kind!=='website'&&safeHTTPS(s.url)&&!requiredHeaders(s)&&!s.drm);
+ return all.slice(0,40).filter(s=>s&&s.kind!=='website'&&safeHTTPS(s.url)&&!requiredHeaders(s)&&!s.drm&&!s.clientFetch);
 }
 function liveResolveSource(value,patterns){
  const u=safeHTTPS(value);
@@ -108,19 +108,20 @@ async function liveJSON(url){
  }
  throw new LiveError('Zu viele Weiterleitungen beim Anbieter.');
 }
+async function liveStage(stage,fn){try{return await fn()}catch(err){if(err instanceof LiveError&&err.status===404){const message=stage==='item'?'Senderkennung beim Anbieter nicht mehr vorhanden (HTTP 404).':stage==='resolve'?'Anbieter stellt für diesen Sender aktuell keine Stream-Adresse bereit (HTTP 404).':'Anbieterressource nicht verfügbar (HTTP 404).';const error=new LiveError(message,404);error.stage=stage;throw error}throw err}}
 async function resolveLive(id){
  if(!liveId(id))throw new LiveError('Senderkennung fehlt oder ist ungültig.',400);
  const manifest=await metadata(LIVE_ADDON);
  if(manifest.identity==='required')throw new LiveError('Der Anbieter verlangt eine gültige Client-Identität.',401);
  if(!manifest.resources?.includes('item')||!manifest.resources?.includes('resolve'))throw new LiveError('Anbieter stellt die benötigten Live-Ressourcen nicht bereit.');
- const item=await liveJSON(new URL('item/live/'+encodeURIComponent(id)+'.json',LIVE_ADDON));
+ const item=await liveStage('item',()=>liveJSON(new URL('item/live/'+encodeURIComponent(id)+'.json',LIVE_ADDON)));
  const sources=itemSources(item);
  // Fetch only provider-declared public source routes; never proxy the media itself or forward credentials.
  const source=sources.find(s=>liveResolveSource(s.url,manifest.urlPatterns||[]));
- if(source){const u=new URL('resolve',LIVE_ADDON);u.searchParams.set('url',source.url);const d=await liveJSON(u);const stream=streamResult(d);if(!stream)throw new LiveError('Anbieter liefert keinen direkt unterstützten oder freigegebenen Stream.');return stream}
- const direct=sources.map(streamResult).find(Boolean);
+ const direct=sources.filter(s=>!liveResolveSource(s.url,manifest.urlPatterns||[])).map(streamResult).find(Boolean);
  if(direct)return direct;
- throw new LiveError('Für diesen Sender wurde keine direkt unterstützte Quelle bereitgestellt.',404);
+ if(source){const u=new URL('resolve',LIVE_ADDON);u.searchParams.set('url',source.url);const d=await liveStage('resolve',()=>liveJSON(u));const stream=streamResult(d);if(!stream)throw new LiveError('Anbieter liefert keinen direkt unterstützten oder freigegebenen Stream.');return stream}
+ const error=new LiveError('Für diesen Sender wurde keine direkt unterstützte Quelle bereitgestellt.',404);error.stage='source';throw error;
 }
 
 // Public broadcaster catalogue: no media relay, credentials, or arbitrary upstream URL.
@@ -204,7 +205,7 @@ export default {async fetch(request,env){
  const u=new URL(request.url);if(u.pathname==='/api/vod/availability'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await vodAvailability(u.searchParams))}catch(e){return json({error:e.message},e instanceof LiveError?e.status:502)}}if(u.pathname==='/api/vod/provider-source'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await vodProviderSource(u.searchParams))}catch(e){return json({error:e.message},e instanceof LiveError?e.status:502)}}if(u.pathname==='/api/vod/provider-status'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{const manifest=await metadata(VOD_ADDON);return json({protocol:2,configured:true,manifest:VOD_ADDON,resources:manifest.resources,catalogs:manifest.catalogs,message:'Anbieter-Manifest geladen; Wiedergabe noch nicht geprüft.'})}catch(e){return json({protocol:2,configured:true,manifest:VOD_ADDON,error:e.message},502)}}if(u.pathname==='/api/vod/catalog'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await tmdbCatalog(u.searchParams))}catch(e){return json({error:e.name==='TimeoutError'?'Katalog antwortet zu langsam.':e.message},e instanceof LiveError?e.status:502)}}if(u.pathname==='/api/vod/search'){if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);try{return json(await vodSearch(u.searchParams))}catch(e){return json({error:e.name==='TimeoutError'?'Mediathek antwortet zu langsam.':e.message},e instanceof LiveError?e.status:502)}}if(!['/api/mhub/manifest','/api/mhub/catalog','/api/mhub/resolve-live'].includes(u.pathname))return env.ASSETS.fetch(request);
  if(request.method!=='GET')return json({error:'Nur GET erlaubt'},405);
  if(u.pathname==='/api/mhub/resolve-live'){
-  try{return json(await resolveLive(u.searchParams.get('id')))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Anbieter überschritten':e instanceof TypeError?'Anbieter nicht erreichbar':e.message},e instanceof LiveError?e.status:502)}
+  try{return json(await resolveLive(u.searchParams.get('id')))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Anbieter überschritten':e instanceof TypeError?'Anbieter nicht erreichbar':e.message,...(e.stage?{stage:e.stage}:{})},e instanceof LiveError?e.status:502)}
  }
  const target=u.searchParams.get('url');if(!allowed(target))return json({error:'Nur bekannte öffentliche MHUB-Manifest-Adressen erlaubt'},400);
  try{return json(u.pathname==='/api/mhub/catalog'?await loadCatalog(target,u.searchParams.get('type'),u.searchParams.get('id'),u.searchParams.get('cursor')):await metadata(target))}catch(e){return json({error:e.name==='TimeoutError'?'Zeitlimit beim Medienserver überschritten':e instanceof TypeError?'Medienserver nicht erreichbar':e.message},e instanceof LiveError?e.status:502)}
