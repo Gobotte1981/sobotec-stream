@@ -1101,7 +1101,7 @@ setInterval(()=>{if(page!=='player'&&!tvCheckPaused){if(!tvCheckRunning&&tvCheck
 window.addEventListener('storage',e=>{if(e.key!==TV_CHECK_STORAGE)return;tvCheckMerge(loadTVChecks());if(page==='tv')drawTV()});
 function playCheckedTV(m){
  const state=tvCheckState(m);
- if(state?.status!=='ok'){$('tvWatchStatus').textContent=m.title+' · Noch kein bestätigtes Tagesergebnis.';return}
+ if(state?.status!=='ok'){if(valid(m.url)){tvResolveAbort?.abort();++tvResolveSeq;play(m,tvPlayerPreference,false);return}const button=tvVisibleRows.get(tvCheckKey(m))?.playBtn||document.createElement('button');return resolveWatchChannel(m,button,tvPlayerPreference)}
  tvResolveAbort?.abort();++tvResolveSeq;
  $('tvWatchStatus').textContent=m.title+' · Gespeicherte Stream-Adresse vom '+tvCheckDate(state.time)+' wird an den gewählten Player übergeben.';
  play({...m,...state.source,tvCheckOrigin:tvCheckKey(m)},tvPlayerPreference,true);
@@ -1140,8 +1140,7 @@ function renderTVFavorites(){
   const card=document.createElement('article');card.className='tile savedTVCard';const title=document.createElement('h3');title.textContent=m.title;
   const meta=document.createElement('small');meta.textContent=tvCheckState(m)?.status==='ok'?'Videobild bestätigt':'Aktuell nicht bestätigt';
   const controls=document.createElement('div');controls.className='actions';
-  if(tvCheckState(m)?.status==='ok'){const b=providerButton('▶ Abspielen',()=>playCheckedTV(m));b.className='primary';controls.append(b)}
-  else controls.append(providerButton('Zur Senderprüfung',openTVFavorites));
+  {const b=providerButton('▶ Abspielen',()=>playCheckedTV(m));b.className='primary';controls.append(b)}
   controls.append(providerButton('♥ Gemerkt',()=>toggleTVFavorite(m)));card.append(title,meta,controls);root.append(card)
  }
  if(!rows.length)root.textContent='Noch keine Live-TV-Sender gemerkt.';
@@ -1156,8 +1155,8 @@ let tvVisibleRows=new Map(),tvMoreObserver=null;
 function updateTVVisible(){
  for(const {m,label,playBtn} of tvVisibleRows.values()){
   const v=tvCheckState(m),ok=v?.status==='ok';
-  label.textContent=ok?'Videobild bestätigt':tvCheckActive.has(tvCheckKey(m))?'Wird geprüft …':v?.status==='failed'&&!tvCheckDue(m)?'Nicht abspielbar':'Prüfung ausstehend';
-  playBtn.hidden=!ok;
+  label.textContent=ok?'Videobild bestätigt':tvCheckActive.has(tvCheckKey(m))?'Wird geprüft …':v?.status==='failed'&&!tvCheckDue(m)?'Prüfung fehlgeschlagen':'Prüfung ausstehend';
+  playBtn.hidden=false;
  }
 }
 function drawTV(){
@@ -1206,7 +1205,7 @@ async function resolveWatchChannel(m,button,requested=tvPlayerPreference){
   const r=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{Accept:'application/json'}});
   const data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.error||'HTTP '+r.status);error.status=r.status;error.stage=data.stage;throw error}if(!valid(data.url)||!['application/vnd.apple.mpegurl','video/mp4','video/webm'].includes(data.mimeType))throw Error('Keine unterstützte Videoquelle erhalten.');
   if(seq!==tvResolveSeq)return;tvResolveErrors.delete(m.id);$('tvWatchStatus').textContent=m.title+' · Stream-Adresse empfangen.';
-  if(page==='tv')play({title:m.title,url:data.url,type:'Live-TV',mimeType:data.mimeType,volatile:true},requested,false);
+  if(['tv','favorites','home'].includes(page))play({title:m.title,url:data.url,type:'Live-TV',mimeType:data.mimeType,volatile:true},requested,false);
  }catch(err){
   if(seq===tvResolveSeq){if(err.name!=='AbortError'){tvResolveErrors.set(m.id,{status:err.status||0,stage:err.stage});if(page==='tv')drawTV()}$('tvWatchStatus').textContent=m.title+' · '+(err.name==='AbortError'?'Stream-Anfrage beendet oder Zeitlimit erreicht.':mhubError(err)+(err.status===404?' · Senderliste aktualisieren oder eigene autorisierte Quelle verwenden. Der Player kann erst nach Erhalt einer Adresse starten.':''))}
  }finally{
