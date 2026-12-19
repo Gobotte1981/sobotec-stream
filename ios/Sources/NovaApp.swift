@@ -1,5 +1,8 @@
 import SwiftUI
 import WebKit
+import UIKit
+import Metal
+import Libmpv
 
 @main struct NovaApp: App {
     var body: some Scene {
@@ -8,16 +11,109 @@ import WebKit
 }
 
 struct NovaWebView: UIViewRepresentable {
+    func makeCoordinator() -> Bridge { Bridge() }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .default()
+        config.userContentController.add(context.coordinator, name: "novaMPV")
         let web = WKWebView(frame: .zero, configuration: config)
+        context.coordinator.web = web
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
         return web
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Bridge) {
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "novaMPV")
+    }
+    final class Bridge: NSObject, WKScriptMessageHandler {
+        weak var web: WKWebView?
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
+                  let body = message.body as? [String: String], let raw = body["url"],
+                  let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  let root = web?.window?.rootViewController else { return }
+            var host = root
+            while let next = host.presentedViewController { host = next }
+            guard !(host is NovaMPVController) else { return }
+            let player = NovaMPVController(url: url, name: body["title"] ?? "NOVA STREAM")
+            player.modalPresentationStyle = .fullScreen
+            host.present(player, animated: true)
+        }
+    }
+}
+
+final class NovaMPVController: UIViewController {
+    private let url: URL
+    private let name: String
+    private let surface = CAMetalLayer()
+    private var mpv: OpaquePointer?
+    private var timer: Timer?
+    private let status = UILabel()
+    init(url: URL, name: String) { self.url = url; self.name = name; super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { return nil }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        surface.device = MTLCreateSystemDefaultDevice()
+        surface.framebufferOnly = true
+        surface.contentsScale = UIScreen.main.scale
+        view.layer.addSublayer(surface)
+        status.text = name + " · Laden …"
+        status.textColor = .white
+        status.numberOfLines = 2
+        let close = UIButton(type: .system)
+        close.setTitle("Schließen", for: .normal)
+        close.addTarget(self, action: #selector(closePlayer), for: .touchUpInside)
+        let pause = UIButton(type: .system)
+        pause.setTitle("Play / Pause", for: .normal)
+        pause.addTarget(self, action: #selector(togglePause), for: .touchUpInside)
+        let bar = UIStackView(arrangedSubviews: [close, status, pause])
+        bar.spacing = 16
+        bar.alignment = .center
+        bar.backgroundColor = UIColor.black.withAlphaComponent(0.75)
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bar)
+        NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), bar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12), bar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12), bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)])
+        guard let handle = mpv_create() else { status.text = "LibMPV konnte nicht starten"; return }
+        mpv = handle
+        var wid = Int64(Int(bitPattern: Unmanaged.passUnretained(surface).toOpaque()))
+        let options = [("vo","gpu-next"),("gpu-api","vulkan"),("gpu-context","moltenvk"),("hwdec","videotoolbox"),("config","no"),("ytdl","no"),("tls-verify","yes")]
+        guard mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &wid) >= 0,
+              options.allSatisfy({ mpv_set_option_string(handle, $0.0, $0.1) >= 0 }),
+              mpv_initialize(handle) >= 0 else { status.text = "LibMPV Initialisierung fehlgeschlagen"; shutdown(); return }
+        command(["loadfile", url.absoluteString, "replace"])
+        timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in self?.events() }
+    }
+    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); surface.frame = view.bounds }
+    private func command(_ args: [String]) {
+        guard let mpv else { return }
+        let allocated = args.map { strdup($0) }
+        defer { allocated.forEach { free($0) } }
+        var pointers = allocated.map { $0.map { UnsafePointer<CChar>($0) } }
+        pointers.append(nil)
+        if mpv_command(mpv, &pointers) < 0 { status.text = "LibMPV Wiedergabefehler" }
+    }
+    private func events() {
+        guard let mpv else { return }
+        while let event = mpv_wait_event(mpv, 0) {
+            switch event.pointee.event_id {
+            case MPV_EVENT_NONE: return
+            case MPV_EVENT_FILE_LOADED: status.text = name
+            case MPV_EVENT_END_FILE: status.text = "Wiedergabe beendet / Streamfehler"
+            case MPV_EVENT_SHUTDOWN: shutdown(); return
+            default: break
+            }
+        }
+    }
+    @objc private func togglePause() { command(["cycle", "pause"]) }
+    @objc private func closePlayer() { shutdown(); dismiss(animated: true) }
+    private func shutdown() {
+        timer?.invalidate(); timer = nil
+        if let handle = mpv { mpv = nil; mpv_terminate_destroy(handle) }
+    }
+    override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); shutdown() }
 }
