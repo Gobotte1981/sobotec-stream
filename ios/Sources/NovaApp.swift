@@ -96,13 +96,31 @@ final class NovaMPVController: UIViewController {
         bar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bar)
         NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), bar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12), bar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12), bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)])
-        guard let handle = mpv_create() else { status.text = "LibMPV konnte nicht starten"; return }
-        mpv = handle
         var wid = Int64(Int(bitPattern: Unmanaged.passUnretained(surface).toOpaque()))
-        let options = [("vo","gpu-next"),("gpu-api","vulkan"),("gpu-context","moltenvk"),("hwdec","videotoolbox"),("config","no"),("ytdl","no"),("tls-verify","yes")]
-        guard mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &wid) >= 0,
-              options.allSatisfy({ mpv_set_option_string(handle, $0.0, $0.1) >= 0 }),
-              mpv_initialize(handle) >= 0 else { status.text = "LibMPV Initialisierung fehlgeschlagen"; shutdown(); return }
+        var failures: [String] = []
+        for renderer in ["gpu-next", "gpu"] {
+            guard let handle = mpv_create() else { failures.append("mpv_create"); continue }
+            let windowResult = mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &wid)
+            if windowResult < 0 {
+                failures.append("wid: " + String(cString: mpv_error_string(windowResult)))
+                mpv_terminate_destroy(handle)
+                continue
+            }
+            let options = [("vo",renderer),("gpu-api","vulkan"),("gpu-context","moltenvk"),("hwdec","videotoolbox"),("config","no"),("ytdl","no"),("tls-verify","yes")]
+            for (key,value) in options {
+                let result = mpv_set_option_string(handle,key,value)
+                if result < 0 { failures.append(key + ": " + String(cString: mpv_error_string(result))) }
+            }
+            let result = mpv_initialize(handle)
+            if result >= 0 { mpv = handle; break }
+            failures.append(renderer + ": " + String(cString: mpv_error_string(result)))
+            mpv_terminate_destroy(handle)
+        }
+        guard mpv != nil else {
+            status.text = "LibMPV: " + failures.joined(separator: " · ")
+            status.numberOfLines = 0
+            return
+        }
         command(["loadfile", url.absoluteString, "replace"])
         timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in self?.events() }
     }
