@@ -949,9 +949,9 @@ function loadTVChecks(){
 }
 const tvChecks=loadTVChecks();
 let tvCheckQueue=[],tvCheckRunning=false,tvCheckPaused=false,tvCheckUntil=0,tvCheckRows=[],tvCheckPriorityKeys=new Set(),tvCheckRefreshTimer=null,tvCheckSaveError=false,tvCheckReady=false,tvCheckDb=null,tvCheckSaveTimer=null,tvCheckPumpTimer=null,tvResolverActive=0,tvResolverNext=0,tvCheckPumpAt=0;
-const TV_RESOLVER_MAX=6,TV_RESOLVER_GAP=750;
+const TV_RESOLVER_MAX=12,TV_RESOLVER_GAP=375;
 let tvResolverLimit=TV_RESOLVER_MAX,tvResolverGood=0,tvResolverBackoff=60000;
-const tvCheckActive=new Map(),tvCheckDirty=new Map(),TV_CHECK_CONCURRENCY=matchMedia('(max-width:720px)').matches?6:8;
+const tvCheckActive=new Map(),tvCheckDirty=new Map(),TV_CHECK_CONCURRENCY=matchMedia('(max-width:720px)').matches?12:16;
 let tvCheckReportTimer=null,tvQueueStamp=0;
 const tvVideoProof=new Map(),tvVideoPending=new Map();let tvProofReused=0;
 function tvCheckMerge(rows){for(const [key,value] of rows){if(typeof key!=='string'||!value||!Number.isFinite(value.time)||!['ok','failed'].includes(value.status)||(value.status==='ok'&&!valid(value.source?.url)))continue;const old=tvChecks.get(key);if(!old||value.time>old.time)tvChecks.set(key,value)}}
@@ -986,7 +986,12 @@ function tvCheckDate(time){return new Date(time).toLocaleString('de-DE',{dateSty
 function tvCheckKey(m){return m.url?'url:'+m.url:m.resolvable&&m.id?'id:'+m.id:null}
 function tvCheckState(m){const key=tvCheckKey(m),v=key&&tvChecks.get(key);return v||null}
 function tvCheckError(message,status=0){const e=new Error(message);e.status=status;return e}
-function probeTVVideo(source,signal){
+async function probeTVVideo(source,signal){
+ const native=!!document.createElement('video').canPlayType('application/vnd.apple.mpegurl'),hls=!!window.Hls?.isSupported(),isHls=/mpegurl/i.test(source.mimeType||'')||/\.m3u8(?:$|[?#])/i.test(source.url);
+ const modes=isHls&&native&&hls?['native','hls']:isHls&&hls?['hls']:['native'];
+ let error;for(const mode of modes){if(signal.aborted)throw tvCheckError('Videoprüfung abgebrochen');try{return await probeTVVideoMode(source,signal,mode,modes.length>1?5000:10000)}catch(e){error=e}}throw error;
+}
+function probeTVVideoMode(source,signal,mode,timeout){
  return new Promise((resolve,reject)=>{
   const v=document.createElement('video');v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto';
   v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');
@@ -994,15 +999,16 @@ function probeTVVideo(source,signal){
   let hls=null,done=false,timer=null;
   const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);if(hls){hls.destroy();hls=null}v.pause();v.removeAttribute('src');v.load();v.remove();error?reject(error):resolve(source)};
   const abort=()=>finish(tvCheckError('Videoprüfung abgebrochen'));
-  const check=()=>{if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0)finish()};
+  const check=()=>{if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0&&v.currentTime>=0.5)finish()};
+  v.addEventListener('timeupdate',check);
   v.addEventListener('loadeddata',check);v.addEventListener('canplay',check);v.addEventListener('playing',check);
   v.addEventListener('error',()=>finish(tvCheckError('Videobild konnte nicht geladen werden')));
   if(signal.aborted){abort();return}signal.addEventListener('abort',abort,{once:true});
-  timer=setTimeout(()=>finish(tvCheckError('Kein Videobild innerhalb des Zeitlimits')),10000);
+  timer=setTimeout(()=>finish(tvCheckError('Kein Videobild innerhalb des Zeitlimits')),timeout);
   document.body.append(v);
   try{
    const isHls=/mpegurl/i.test(source.mimeType||'')||/\.m3u8(?:$|[?#])/i.test(source.url);
-   const preferHls=tvPlayerPreference==='hls'||!v.canPlayType('application/vnd.apple.mpegurl');
+   const preferHls=mode==='hls';
    if(isHls&&preferHls&&window.Hls?.isSupported()){
     const H=window.Hls;hls=new H({maxBufferLength:3,maxMaxBufferLength:6});
     hls.on(H.Events.ERROR,(_,data)=>{if(data.fatal)finish(tvCheckError('Videoprüfung: HLS-Fehler',Number(data.response?.code||0)))});
@@ -1101,7 +1107,7 @@ setInterval(()=>{if(page!=='player'&&!tvCheckPaused){if(!tvCheckRunning&&tvCheck
 window.addEventListener('storage',e=>{if(e.key!==TV_CHECK_STORAGE)return;tvCheckMerge(loadTVChecks());if(page==='tv')drawTV()});
 function playCheckedTV(m){
  const state=tvCheckState(m);
- if(state?.status!=='ok'){if(valid(m.url)){tvResolveAbort?.abort();++tvResolveSeq;play(m,tvPlayerPreference,false);return}const button=tvVisibleRows.get(tvCheckKey(m))?.playBtn||document.createElement('button');return resolveWatchChannel(m,button,tvPlayerPreference)}
+ if(state?.status!=='ok')return;
  tvResolveAbort?.abort();++tvResolveSeq;
  $('tvWatchStatus').textContent=m.title+' · Gespeicherte Stream-Adresse vom '+tvCheckDate(state.time)+' wird an den gewählten Player übergeben.';
  play({...m,...state.source,tvCheckOrigin:tvCheckKey(m)},tvPlayerPreference,true);
@@ -1140,7 +1146,7 @@ function renderTVFavorites(){
   const card=document.createElement('article');card.className='tile savedTVCard';const title=document.createElement('h3');title.textContent=m.title;
   const meta=document.createElement('small');meta.textContent=tvCheckState(m)?.status==='ok'?'Videobild bestätigt':'Aktuell nicht bestätigt';
   const controls=document.createElement('div');controls.className='actions';
-  {const b=providerButton('▶ Abspielen',()=>playCheckedTV(m));b.className='primary';controls.append(b)}
+  if(tvCheckState(m)?.status==='ok'){const b=providerButton('▶ Abspielen',()=>playCheckedTV(m));b.className='primary';controls.append(b)}
   controls.append(providerButton('♥ Gemerkt',()=>toggleTVFavorite(m)));card.append(title,meta,controls);root.append(card)
  }
  if(!rows.length)root.textContent='Noch keine Live-TV-Sender gemerkt.';
@@ -1156,7 +1162,7 @@ function updateTVVisible(){
  for(const {m,label,playBtn} of tvVisibleRows.values()){
   const v=tvCheckState(m),ok=v?.status==='ok';
   label.textContent=ok?'Videobild bestätigt':tvCheckActive.has(tvCheckKey(m))?'Wird geprüft …':v?.status==='failed'&&!tvCheckDue(m)?'Prüfung fehlgeschlagen':'Prüfung ausstehend';
-  playBtn.hidden=false;
+  playBtn.hidden=!ok;
  }
 }
 function drawTV(){
@@ -1499,7 +1505,7 @@ function drawHomePosters(){
   if(kind!=='tv'&&rows.length<3){const existing=new Set(rows.map(m=>m.title));rows=rows.concat((watchedBackupOnly?vodBackupRows:watchedMetadata).filter(m=>m.type===kind&&!existing.has(m.title)).slice(0,3-rows.length).map(m=>({...m,novaMetadata:true})))}
   for(const m of rows){
    const line=document.createElement('div');line.className='novaRow';const name=document.createElement('strong');name.textContent=m.title;name.title=m.title;
-   const buttons=document.createElement('div');buttons.className='novaRowActions';const playBtn=document.createElement('button');playBtn.className='primary';playBtn.textContent=m.novaMetadata?'Öffnen':'▶ Abspielen';playBtn.onclick=()=>kind==='tv'?playCheckedTV(m):m.novaMetadata?novaOpen(kind,m.title):play(m);buttons.append(playBtn);
+   const buttons=document.createElement('div');buttons.className='novaRowActions';const playBtn=document.createElement('button');playBtn.className='primary';playBtn.textContent=m.novaMetadata?'Öffnen':'▶ Abspielen';playBtn.onclick=()=>kind==='tv'?playCheckedTV(m):m.novaMetadata?novaOpen(kind,m.title):play(m);if(kind!=='tv'||tvCheckState(m)?.status==='ok')buttons.append(playBtn);
    if(!m.novaMetadata){const mark=document.createElement('button');const saved=kind==='tv'?isTVFavorite(m):fav.includes(m.url);mark.textContent=saved?'♥':'♡';mark.setAttribute('aria-label',(saved?'Aus Merkliste entfernen: ':'Merken: ')+m.title);mark.setAttribute('aria-pressed',String(saved));mark.onclick=()=>{if(kind==='tv')toggleTVFavorite(m);else{fav=saved?fav.filter(x=>x!==m.url):[...fav,m.url];store('fav',fav);render()}};buttons.append(mark)}
    line.append(name,buttons);root.append(line);
   }
