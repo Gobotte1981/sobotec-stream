@@ -988,18 +988,20 @@ function tvCheckDate(time){return new Date(time).toLocaleString('de-DE',{dateSty
 function tvCheckKey(m){return m.url?'url:'+m.url:m.resolvable&&m.id?'id:'+m.id:null}
 function tvCheckState(m){const key=tvCheckKey(m),v=key&&tvChecks.get(key);return v||null}
 function tvCheckError(message,status=0){const e=new Error(message);e.status=status;return e}
+const extraTVEngines=new Map();
+function loadTVEngine(name,url){if(!extraTVEngines.has(name))extraTVEngines.set(name,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(tvCheckError('Player nicht verfügbar'));document.head.append(script)}));return extraTVEngines.get(name)}
 async function probeTVVideo(source,signal){
- const native=!!document.createElement('video').canPlayType('application/vnd.apple.mpegurl'),hls=!!window.Hls?.isSupported(),isHls=/mpegurl/i.test(source.mimeType||'')||/\.m3u8(?:$|[?#])/i.test(source.url);
- const modes=isHls&&native&&hls?['native','hls']:isHls&&hls?['hls']:['native'];
- let error;for(const mode of modes){if(signal.aborted)throw tvCheckError('Videoprüfung abgebrochen');try{return await probeTVVideoMode(source,signal,mode,modes.length>1?5000:10000)}catch(e){error=e}}throw error;
+ const hls=!!window.Hls?.isSupported(),isHls=/mpegurl/i.test(source.mimeType||'')||/\.m3u8(?:$|[?#])/i.test(source.url),isDash=/dash/i.test(source.mimeType||'')||/\.mpd(?:$|[?#])/i.test(source.url),isTS=/mp2t/i.test(source.mimeType||'')||/\.ts(?:$|[?#])/i.test(source.url);
+ const modes=['native',...(isHls&&hls?['hls']:[]),...(isDash?['dash']:[]),...(isTS?['mpegts']:[])];
+ let error;for(const mode of modes){if(signal.aborted)throw tvCheckError('Videoprüfung abgebrochen');try{if(mode==='dash')await loadTVEngine('dash','https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js');if(mode==='mpegts')await loadTVEngine('mpegts','https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js');return await probeTVVideoMode(source,signal,mode,modes.length>1?5000:10000)}catch(e){error=e;if([401,403,429].includes(e.status))throw e}}throw error;
 }
 function probeTVVideoMode(source,signal,mode,timeout){
  return new Promise((resolve,reject)=>{
   const v=document.createElement('video');v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto';
   v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');
   Object.assign(v.style,{position:'fixed',width:'1px',height:'1px',left:'0',bottom:'0',opacity:'0',pointerEvents:'none'});
-  let hls=null,done=false,timer=null;
-  const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);if(hls){hls.destroy();hls=null}v.pause();v.removeAttribute('src');v.load();v.remove();error?reject(error):resolve(source)};
+  let hls=null,extra=null,done=false,timer=null;
+  const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);if(hls){hls.destroy();hls=null}if(extra){try{extra()}catch{}extra=null}v.pause();v.removeAttribute('src');v.load();v.remove();error?reject(error):resolve(source)};
   const abort=()=>finish(tvCheckError('Videoprüfung abgebrochen'));
   const check=()=>{if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0&&v.currentTime>=0.5)finish()};
   v.addEventListener('timeupdate',check);
@@ -1011,7 +1013,7 @@ function probeTVVideoMode(source,signal,mode,timeout){
   try{
    const isHls=/mpegurl/i.test(source.mimeType||'')||/\.m3u8(?:$|[?#])/i.test(source.url);
    const preferHls=mode==='hls';
-   if(isHls&&preferHls&&window.Hls?.isSupported()){
+   if(mode==='dash'&&window.dashjs){const p=window.dashjs.MediaPlayer().create();extra=()=>p.reset();p.on('error',()=>finish(tvCheckError('DASH-Fehler')));p.initialize(v,source.url,true)}else if(mode==='mpegts'&&window.mpegts?.isSupported()){const p=window.mpegts.createPlayer({type:'mpegts',isLive:true,url:source.url});extra=()=>p.destroy();p.on(window.mpegts.Events.ERROR,()=>finish(tvCheckError('MPEG-TS-Fehler')));p.attachMediaElement(v);p.load();v.play().catch(()=>{})}else if(isHls&&preferHls&&window.Hls?.isSupported()){
     const H=window.Hls;hls=new H({maxBufferLength:3,maxMaxBufferLength:6});
     hls.on(H.Events.ERROR,(_,data)=>{if(data.fatal)finish(tvCheckError('Videoprüfung: HLS-Fehler',Number(data.response?.code||0)))});
     hls.on(H.Events.MANIFEST_PARSED,()=>{if(!done)v.play().catch(()=>{})});hls.attachMedia(v);hls.loadSource(source.url);
