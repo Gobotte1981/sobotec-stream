@@ -45,7 +45,7 @@ function liveId(v){const id=typeof v==='number'&&Number.isSafeInteger(v)?String(
 function catalogCursor(v){if(typeof v==='number'&&Number.isSafeInteger(v))v=String(v);return typeof v==='string'&&v.length>0&&v.length<=2048&&!/[\x00-\x1f\x7f]/.test(v)?v:''}
 function catalogItems(data,includeSources){
  if(!data||!Array.isArray(data.items))throw Error('Keine Katalogeinträge erhalten');
- const nextCursor=catalogCursor(data.nextCursor);return {total:data.items.length,nextCursor:nextCursor||null,truncated:data.items.length>5000||Boolean(data.next||data.nextCursor||data.hasMore),items:data.items.slice(0,5000).filter(x=>x&&typeof x.name==='string').map(x=>{
+ const nextCursor=catalogCursor(data.nextCursor);return {total:data.items.length,nextCursor:nextCursor||null,truncated:Boolean(data.next||data.nextCursor||data.hasMore),items:data.items.filter(x=>x&&typeof x.name==='string').map(x=>{
   const result={name:str(x.name),type:str(x.type),description:str(x.description)};const languages=[x.languages,x.language,x.audioLanguages].flatMap(v=>Array.isArray(v)?v:[v]).filter(v=>typeof v==='string'&&v.trim()&&v.length<=120).slice(0,20);if(languages.length)result.languages=languages;const id=liveId(x.id);if(id)result.id=id;
   if(includeSources)result.sources=[...(typeof x.url==='string'?[{url:x.url,mimeType:x.mimeType,type:x.sourceType}]:[]),...(Array.isArray(x.sources)?x.sources:[])].slice(0,8).flatMap(s=>{try{const u=new URL(s?.url);return u.protocol==='https:'&&!u.username&&!u.password?[{url:u.href,name:str(s.name),type:str(s.type),mimeType:str(s.mimeType)}]:[]}catch{return []}});
   return result
