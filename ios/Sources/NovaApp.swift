@@ -179,7 +179,8 @@ final class NovaMPVController: UIViewController {
 final class NovaVLCController: UIViewController {
     private let url: URL
     private let name: String
-    private let player = VLCMediaPlayer()
+    private var player: VLCMediaPlayer?
+    private var closing = false
     private let video = UIView()
     init(url: URL, name: String) { self.url = url; self.name = name; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { return nil }
@@ -206,11 +207,34 @@ final class NovaVLCController: UIViewController {
         bar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bar)
         NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),bar.leadingAnchor.constraint(equalTo: view.leadingAnchor,constant: 12),bar.trailingAnchor.constraint(equalTo: view.trailingAnchor,constant: -12),bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)])
-        player.drawable = video
-        player.media = VLCMedia(url: url)
-        player.play()
     }
-    @objc private func togglePause() { if player.isPlaying { player.pause() } else { player.play() } }
-    @objc private func closePlayer() { player.stop(); dismiss(animated: true) }
-    override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); player.stop(); player.drawable = nil }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !closing, player == nil, video.window != nil else { return }
+        view.layoutIfNeeded()
+        let instance = VLCMediaPlayer()
+        player = instance
+        instance.drawable = video
+        let media = VLCMedia(url: url)
+        media.addOptions(["network-caching": 1500, "avcodec-hw": "none"])
+        instance.media = media
+        instance.play()
+    }
+    @objc private func togglePause() {
+        guard !closing, let player else { return }
+        if player.isPlaying { player.pause() } else { player.play() }
+    }
+    private func shutdown() {
+        guard !closing else { return }
+        closing = true
+        guard let instance = player else { return }
+        instance.stop()
+        instance.drawable = nil
+        player = nil
+    }
+    @objc private func closePlayer() { shutdown(); dismiss(animated: true) }
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil { shutdown() }
+    }
 }
