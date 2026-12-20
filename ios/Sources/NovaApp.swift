@@ -58,6 +58,12 @@ struct NovaWebView: UIViewRepresentable {
             var host = root
             while let next = host.presentedViewController { host = next }
             guard !(host is NovaMPVController), !(host is NovaVLCController), !(host is OriginalGLPlayer) else { return }
+            if let engine = body["engine"], engine == "originalgl" || engine == "vlc" {
+                let player: UIViewController = engine == "originalgl" ? OriginalGLPlayer(url: url, name: body["title"] ?? "Zenser Live Sport") : NovaVLCController(url: url, name: body["title"] ?? "Zenser Live Sport")
+                player.modalPresentationStyle = .fullScreen
+                host.present(player, animated: true)
+                return
+            }
             let chooser = UIAlertController(title: "Player auswählen", message: body["title"], preferredStyle: .alert)
             chooser.addAction(UIAlertAction(title: "Original MPV (OpenGL ES)", style: .default) { _ in
                 let player = OriginalGLPlayer(url: url, name: body["title"] ?? "Zenser Live Sport")
