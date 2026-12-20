@@ -1638,8 +1638,9 @@ function trackName(t,i){
 function refreshTracks(){
  if(!current)return;
  const v=$('video'),h=hlsInstance,external=externalPlayer(playerMode),blocked=playerBlocked;
- const modes=[['auto','Automatisch'],['native','Nativer Player']];const canHls=playerModes(current).includes('hls')||playerMode==='hls';if(canHls)modes.push(['hls','HLS-Player']);
- if(!blocked&&externalMedia(current))modes.push(['out','Outplayer (extern)'],['mpv','MPVKit / Player-Auswahl'],...(window.webkit?.messageHandlers?.novaMPV?[['originalgl','Original MPV (OpenGL ES)'],['vlc','VLC (integriert)']]:[]));
+ const nativeBridge=!!window.webkit?.messageHandlers?.novaMPV;
+ const modes=[['auto','Automatisch'],['native','Nativer Player'],['hls','HLS-Player'],['out','Outplayer (extern)'],['mpv','MPVKit / Player-Auswahl'],['originalgl',nativeBridge?'Original MPV (OpenGL ES)':'Original MPV (iOS-App erforderlich)'],['vlc',nativeBridge?'VLC (integriert)':'VLC (iOS-App erforderlich)']];
+ const canHls=playerModes(current).includes('hls')||playerMode==='hls';
  trackOptions('choosePlayer',modes,playerRequested==='auto'?'auto':playerMode);$('choosePlayer').disabled=blocked||modes.length<2;
  const a=external||blocked?[]:h?Array.from(h.audioTracks||[]):Array.from(v.audioTracks||[]),t=external||blocked?[]:h?Array.from(h.subtitleTracks||[]):Array.from(v.textTracks||[]),levels=external||blocked?[]:h?Array.from(h.levels||[]):[];
  trackOptions('chooseAudio',a.length?a.map((x,i)=>[i,trackName(x,i)+(a.length===1?' (einzige Spur)':'')]):[[-1,external?'Im externen Player':'Keine auswählbare Tonspur']],h?h.audioTrack:a.findIndex(x=>x.enabled));
@@ -1651,7 +1652,7 @@ function refreshTracks(){
 }
 $('trackRefresh').onclick=refreshTracks;
 $('trackHls').onclick=()=>{if(current&&!playerBlocked&&playerModes(current).includes('hls')){$('choosePlayer').value='hls';$('choosePlayer').onchange()}};
-$('choosePlayer').onchange=()=>{if(!current||playerBlocked)return;const mode=$('choosePlayer').value;if(!Object.hasOwn(tvPlayerNames,mode))return;playerRequested=mode;if(current.type==='Live-TV')rememberTvPlayer(mode);if(externalPlayer(mode))startSelected(current,mode,{externalLaunch:true});else{const time=$('video').currentTime;startSelected(current,chooseStartMode(current,mode));if(current.type!=='Live-TV'&&time>0){const generation=playerGeneration;$('video').addEventListener('loadedmetadata',()=>{if(generation===playerGeneration&&Number.isFinite($('video').duration))$('video').currentTime=Math.min(time,$('video').duration)},{once:true})}}refreshTracks()};
+$('choosePlayer').onchange=()=>{if(!current||playerBlocked)return;const mode=$('choosePlayer').value;if(!Object.hasOwn(tvPlayerNames,mode))return;if(['vlc','originalgl'].includes(mode)&&!window.webkit?.messageHandlers?.novaMPV){$('error').textContent='Dieser Player benötigt die native iOS-App.';refreshTracks();return}playerRequested=mode;if(current.type==='Live-TV')rememberTvPlayer(mode);if(externalPlayer(mode))startSelected(current,mode,{externalLaunch:true});else{const time=$('video').currentTime;startSelected(current,chooseStartMode(current,mode));if(current.type!=='Live-TV'&&time>0){const generation=playerGeneration;$('video').addEventListener('loadedmetadata',()=>{if(generation===playerGeneration&&Number.isFinite($('video').duration))$('video').currentTime=Math.min(time,$('video').duration)},{once:true})}}refreshTracks()};
 $('chooseAudio').onchange=()=>{const i=Number($('chooseAudio').value);if(i<0)return;if(hlsInstance&&i<(hlsInstance.audioTracks||[]).length)hlsInstance.audioTrack=i;else if(!hlsInstance)Array.from($('video').audioTracks||[]).forEach((t,j)=>t.enabled=j===i)};
 $('chooseSubtitle').onchange=()=>{const i=Number($('chooseSubtitle').value);if(hlsInstance){hlsInstance.subtitleDisplay=i>=0;if(i>=0&&i<(hlsInstance.subtitleTracks||[]).length)hlsInstance.subtitleTrack=i;else if(i===-1)hlsInstance.subtitleTrack=-1}else Array.from($('video').textTracks||[]).forEach((t,j)=>t.mode=j===i?'showing':'disabled')};
 $('chooseQuality').onchange=()=>{const i=Number($('chooseQuality').value);if(hlsInstance&&(i===-1||i>=0&&i<(hlsInstance.levels||[]).length))hlsInstance.currentLevel=i};
