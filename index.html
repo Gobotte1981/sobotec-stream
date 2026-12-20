@@ -719,7 +719,7 @@ function mhubDraw(){
    const d=document.createElement('div');d.className='tile';d.style.marginTop='10px';
    const label=document.createElement('h3');label.textContent=a.name;
    const desc=document.createElement('small');desc.textContent=a.status||'Nicht geprüft';
-   d.append(label,desc,document.createElement('br'),btn('Add-on prüfen',()=>mhubCheckAddon(p,a),mhubBusy||!p.enabled||!a.enabled));
+   d.append(label,desc,document.createElement('br'),btn('Add-on prüfen',()=>mhubCheckAddon(p,a),mhubBusy||!p.enabled||!a.enabled));const manifestInfo=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Manifest-Adresse anzeigen';const address=document.createElement('input');address.type='text';address.readOnly=true;address.value=String(a.url||'');address.setAttribute('aria-label','Manifest-Adresse');address.onclick=()=>address.select();const copy=btn('Adresse kopieren',async()=>{try{await navigator.clipboard.writeText(address.value);copy.textContent='Kopiert'}catch{address.select();copy.textContent='Adresse markiert – manuell kopieren'}});manifestInfo.append(summary,address,copy);d.append(manifestInfo);
    if(a.resources?.length){const res=document.createElement('p');res.textContent='Gemeldete Ressourcen: '+a.resources.join(', ');d.append(res)}
    if(a.name==='Filme & Serien'||a.url==='https://huhu.to/vod/mhub-addon.json')d.append(btn('Film- und Serienbibliothek öffnen',()=>show('vod'),mhubBusy));
    if(a.catalogDescriptors?.length){for(const c of a.catalogDescriptors)d.append(btn('Katalog öffnen: '+c.name,()=>{show('providers');mhubOpenCatalog(a.url,c)},mhubBusy||!p.enabled||!a.enabled))}
