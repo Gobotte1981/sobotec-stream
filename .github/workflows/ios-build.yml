@@ -45,6 +45,13 @@ jobs:
         run: |
           mkdir -p build/Payload
           cp -R build/ios/Build/Products/Release-iphoneos/NovaStream.app build/Payload/
+          mkdir -p build/original-framework
+          unzip -q Original-libMPVPlayer-framework.zip -d build/original-framework
+          FRAMEWORK=$(find build/original-framework -type d -name libMPVPlayer.framework -print -quit)
+          test -n "$FRAMEWORK"
+          test -f "$FRAMEWORK/libMPVPlayer"
+          mkdir -p build/Payload/NovaStream.app/Frameworks
+          cp -R "$FRAMEWORK" build/Payload/NovaStream.app/Frameworks/
           cd build
           zip -qry NOVA-STREAM.ipa Payload
       - uses: actions/upload-artifact@v4
