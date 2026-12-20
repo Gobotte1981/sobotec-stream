@@ -190,23 +190,40 @@ final class NovaVLCController: UIViewController {
         video.frame = view.bounds
         video.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(video)
-        let close = UIButton(type: .system)
-        close.setTitle("Schließen", for: .normal)
-        close.addTarget(self, action: #selector(closePlayer), for: .touchUpInside)
-        let pause = UIButton(type: .system)
-        pause.setTitle("Play / Pause", for: .normal)
-        pause.addTarget(self, action: #selector(togglePause), for: .touchUpInside)
-        let label = UILabel()
-        label.text = "VLC · " + name
-        label.textColor = .white
-        label.numberOfLines = 2
-        let bar = UIStackView(arrangedSubviews: [close,label,pause])
-        bar.spacing = 12
-        bar.alignment = .center
-        bar.backgroundColor = UIColor.black.withAlphaComponent(0.8)
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(bar)
-        NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),bar.leadingAnchor.constraint(equalTo: view.leadingAnchor,constant: 12),bar.trailingAnchor.constraint(equalTo: view.trailingAnchor,constant: -12),bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)])
+        let controls = UIStackView()
+        controls.axis = .vertical
+        controls.spacing = 12
+        controls.layoutMargins = UIEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
+        controls.isLayoutMarginsRelativeArrangement = true
+        controls.backgroundColor = UIColor(white: 0.08, alpha: 0.94)
+        controls.layer.cornerRadius = 20
+        controls.layer.zPosition = 10000
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        let heading = UILabel()
+        heading.text = "VLC · " + name
+        heading.textColor = .white
+        heading.numberOfLines = 2
+        controls.addArrangedSubview(heading)
+        let buttons = UIStackView()
+        buttons.distribution = .fillEqually
+        buttons.spacing = 8
+        for (symbol, label, action) in [("xmark", "Schließen", #selector(closePlayer)), ("playpause.fill", "Play / Pause", #selector(togglePause)), ("arrow.clockwise", "Neu laden", #selector(reloadStream)), ("speaker.wave.2", "Ton", #selector(toggleMute))] {
+            let button = UIButton(type: .system)
+            var config = UIButton.Configuration.filled()
+            config.image = UIImage(systemName: symbol)
+            config.title = label
+            config.imagePlacement = .top
+            config.imagePadding = 6
+            config.baseBackgroundColor = UIColor(red: 0.08, green: 0.24, blue: 0.43, alpha: 1)
+            config.baseForegroundColor = .white
+            button.configuration = config
+            button.addTarget(self, action: action, for: .touchUpInside)
+            buttons.addArrangedSubview(button)
+        }
+        controls.addArrangedSubview(buttons)
+        view.addSubview(controls)
+        NSLayoutConstraint.activate([controls.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12), controls.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12), controls.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12), buttons.heightAnchor.constraint(greaterThanOrEqualToConstant: 64)])
+        view.bringSubviewToFront(controls)
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -232,6 +249,9 @@ final class NovaVLCController: UIViewController {
         instance.drawable = nil
         player = nil
     }
+    private var muted = false
+    @objc private func toggleMute() { muted.toggle(); player?.audio?.isMuted = muted }
+    @objc private func reloadStream() { guard !closing, let player else { return }; player.stop(); player.play() }
     @objc private func closePlayer() { shutdown(); dismiss(animated: true) }
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
