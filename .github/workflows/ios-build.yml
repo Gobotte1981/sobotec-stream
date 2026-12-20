@@ -36,9 +36,11 @@ jobs:
           printf '%s' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > ios/Assets.xcassets/AppIcon.appiconset/Contents.json
           cd ios
           xcodegen generate
+          printf '%s\n' "platform :ios, '16.0'" "target 'NovaStream' do" "  pod 'MobileVLCKit', '3.6.0'" "end" > Podfile
+          pod install
       - name: Compile ARM64
         run: |
-          xcodebuild -project ios/NovaStream.xcodeproj -scheme NovaStream -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -workspace ios/NovaStream.xcworkspace -scheme NovaStream -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Package
         run: |
           mkdir -p build/Payload
