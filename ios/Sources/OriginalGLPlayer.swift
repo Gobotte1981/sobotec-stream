@@ -49,18 +49,40 @@ final class OriginalGLPlayer: GLKViewController {
         super.viewDidLoad()
         view.backgroundColor = .black
         preferredFramesPerSecond = 30
-        let close = UIButton(type: .system)
-        close.setTitle("Schließen", for: .normal)
-        close.addTarget(self, action: #selector(closePlayer), for: .touchUpInside)
-        status.textColor = .white
-        status.numberOfLines = 0
-        status.text = titleText
-        let bar = UIStackView(arrangedSubviews: [close, status])
-        bar.spacing = 12
-        bar.backgroundColor = .black
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(bar)
-        NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),bar.leadingAnchor.constraint(equalTo: view.leadingAnchor,constant: 12),bar.trailingAnchor.constraint(equalTo: view.trailingAnchor,constant: -12)])
+        let controls = UIStackView()
+        controls.axis = .vertical
+        controls.spacing = 12
+        controls.layoutMargins = UIEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
+        controls.isLayoutMarginsRelativeArrangement = true
+        controls.backgroundColor = UIColor(white: 0.08, alpha: 0.94)
+        controls.layer.cornerRadius = 20
+        controls.layer.zPosition = 10000
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        let heading = status
+        heading.text = "MPV OpenGL ES · " + titleText
+        heading.textColor = .white
+        heading.numberOfLines = 2
+        controls.addArrangedSubview(heading)
+        let buttons = UIStackView()
+        buttons.distribution = .fillEqually
+        buttons.spacing = 8
+        for (symbol, label, action) in [("xmark", "Schließen", #selector(closePlayer)), ("playpause.fill", "Play / Pause", #selector(togglePause)), ("arrow.clockwise", "Neu laden", #selector(reloadStream)), ("speaker.wave.2", "Ton", #selector(toggleMute))] {
+            let button = UIButton(type: .system)
+            var config = UIButton.Configuration.filled()
+            config.image = UIImage(systemName: symbol)
+            config.title = label
+            config.imagePlacement = .top
+            config.imagePadding = 6
+            config.baseBackgroundColor = UIColor(red: 0.08, green: 0.24, blue: 0.43, alpha: 1)
+            config.baseForegroundColor = .white
+            button.configuration = config
+            button.addTarget(self, action: action, for: .touchUpInside)
+            buttons.addArrangedSubview(button)
+        }
+        controls.addArrangedSubview(buttons)
+        view.addSubview(controls)
+        NSLayoutConstraint.activate([controls.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12), controls.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12), controls.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12), buttons.heightAnchor.constraint(greaterThanOrEqualToConstant: 64)])
+        view.bringSubviewToFront(controls)
         guard let gl, EAGLContext.setCurrent(gl), let base = Bundle.main.privateFrameworksPath else { status.text = "OpenGL ES nicht verfügbar"; return }
         library = dlopen(base + "/libMPVPlayer.framework/libMPVPlayer", RTLD_NOW | RTLD_LOCAL)
         glLibrary = dlopen("/System/Library/Frameworks/OpenGLES.framework/OpenGLES", RTLD_LAZY)
@@ -102,6 +124,9 @@ final class OriginalGLPlayer: GLKViewController {
             }
         }
     }
+    @objc private func togglePause() { command(["cycle", "pause"]) }
+    @objc private func toggleMute() { command(["cycle", "mute"]) }
+    @objc private func reloadStream() { command(["loadfile", url.absoluteString, "replace"]) }
     @objc private func closePlayer() { dismiss(animated: true) }
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
