@@ -3,6 +3,7 @@ import WebKit
 import UIKit
 import Metal
 import Libmpv
+import MobileVLCKit
 
 @main struct NovaApp: App {
     var body: some Scene {
@@ -56,10 +57,20 @@ struct NovaWebView: UIViewRepresentable {
                   let root = web?.window?.rootViewController else { return }
             var host = root
             while let next = host.presentedViewController { host = next }
-            guard !(host is NovaMPVController) else { return }
+            guard !(host is NovaMPVController), !(host is NovaVLCController) else { return }
+            let chooser = UIAlertController(title: "Player auswählen", message: body["title"], preferredStyle: .alert)
+            chooser.addAction(UIAlertAction(title: "VLC", style: .default) { _ in
+                let player = NovaVLCController(url: url, name: body["title"] ?? "Zenser Live Sport")
+                player.modalPresentationStyle = .fullScreen
+                host.present(player, animated: true)
+            })
+            chooser.addAction(UIAlertAction(title: "MPV", style: .default) { _ in
             let player = NovaMPVController(url: url, name: body["title"] ?? "NOVA STREAM")
             player.modalPresentationStyle = .fullScreen
             host.present(player, animated: true)
+            })
+            chooser.addAction(UIAlertAction(title: "Abbrechen", style: .cancel))
+            host.present(chooser, animated: true)
         }
     }
 }
@@ -152,4 +163,43 @@ final class NovaMPVController: UIViewController {
         if let handle = mpv { mpv = nil; mpv_terminate_destroy(handle) }
     }
     override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); shutdown() }
+}
+
+final class NovaVLCController: UIViewController {
+    private let url: URL
+    private let name: String
+    private let player = VLCMediaPlayer()
+    private let video = UIView()
+    init(url: URL, name: String) { self.url = url; self.name = name; super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { return nil }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        video.frame = view.bounds
+        video.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(video)
+        let close = UIButton(type: .system)
+        close.setTitle("Schließen", for: .normal)
+        close.addTarget(self, action: #selector(closePlayer), for: .touchUpInside)
+        let pause = UIButton(type: .system)
+        pause.setTitle("Play / Pause", for: .normal)
+        pause.addTarget(self, action: #selector(togglePause), for: .touchUpInside)
+        let label = UILabel()
+        label.text = "VLC · " + name
+        label.textColor = .white
+        label.numberOfLines = 2
+        let bar = UIStackView(arrangedSubviews: [close,label,pause])
+        bar.spacing = 12
+        bar.alignment = .center
+        bar.backgroundColor = UIColor.black.withAlphaComponent(0.8)
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bar)
+        NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),bar.leadingAnchor.constraint(equalTo: view.leadingAnchor,constant: 12),bar.trailingAnchor.constraint(equalTo: view.trailingAnchor,constant: -12),bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)])
+        player.drawable = video
+        player.media = VLCMedia(url: url)
+        player.play()
+    }
+    @objc private func togglePause() { if player.isPlaying { player.pause() } else { player.play() } }
+    @objc private func closePlayer() { player.stop(); dismiss(animated: true) }
+    override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); player.stop(); player.drawable = nil }
 }
