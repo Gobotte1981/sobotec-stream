@@ -48,9 +48,18 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             item.handler = { [weak self] _, completion in
                 let rows = CarPlayLibrary.shared.items.filter { $0.category == category }
                 let mediaItems = rows.prefix(50).map { media -> CPListItem in
-                    let row = CPListItem(text: media.title, detailText: "Audio")
+                    let row = CPListItem(text: media.title, detailText: "Wiedergabe")
+                    #if compiler(>=6.4)
+                    if #available(iOS 27.3, *) {
+                        row.playbackConfiguration = CPPlaybackConfiguration(
+                            preferredPresentation: self?.sessionConfiguration?.supportsVideoPlayback == true ? .video : .audio,
+                            playbackAction: .play,
+                            elapsedTime: .zero,
+                            duration: .indefinite)
+                    }
+                    #endif
                     row.handler = { [weak self] _, done in
-                        self?.playAudio(media)
+                        self?.playMedia(media)
                         done()
                     }
                     return row
@@ -69,7 +78,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         interfaceController.setRootTemplate(root, animated: false, completion: nil)
     }
 
-    private func playAudio(_ media: CarPlayMedia) {
+    private func playMedia(_ media: CarPlayMedia) {
         guard let url = URL(string: media.url), url.scheme == "https" else { return }
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
@@ -77,6 +86,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         } catch { return }
         player?.pause()
         player = AVPlayer(url: url)
+        player?.allowsExternalPlayback = true
         player?.play()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: media.title]
     }
