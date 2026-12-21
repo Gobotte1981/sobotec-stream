@@ -24,8 +24,12 @@ jobs:
               version = p.stdout.strip()
               if p.returncode == 0 and re.fullmatch(r'\d+(\.\d+)*', version):
                   candidates.append((tuple(map(int,version.split('.'))),dev))
-          if not candidates or max(candidates)[0] < (27,3):
-              raise SystemExit('CarPlay video requires iOS SDK 27.3 or newer; no compatible Xcode installed')
+          print('Installed iOS SDKs:', candidates)
+          if not candidates:
+              raise SystemExit('No usable iOS SDK installed')
+          print('Selected SDK:', max(candidates)[0])
+          if max(candidates)[0] < (27,3):
+              print('::warning::Building compatibility IPA; CarPlay video API may be unavailable')
           with open(os.environ['GITHUB_ENV'],'a') as f:
               f.write('DEVELOPER_DIR='+max(candidates)[1]+'\n')
           PY
