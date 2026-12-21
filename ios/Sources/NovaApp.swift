@@ -20,6 +20,7 @@ struct NovaWebView: UIViewRepresentable {
         config.websiteDataStore = .default()
         config.userContentController.add(context.coordinator, name: "novaMPV")
         config.userContentController.add(context.coordinator, name: "novaCarPlayMedia")
+        config.userContentController.add(context.coordinator, name: "novaCarPlayCatalog")
         let server = URL(string: "https://sobotec-stream.sobotec-allround.workers.dev/")!
         if let file = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web"),
            let html = try? String(contentsOf: file, encoding: .utf8),
@@ -48,10 +49,27 @@ struct NovaWebView: UIViewRepresentable {
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Bridge) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "novaMPV")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "novaCarPlayMedia")
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "novaCarPlayCatalog")
     }
     final class Bridge: NSObject, WKScriptMessageHandler {
         weak var web: WKWebView?
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "novaCarPlayCatalog" {
+                guard message.frameInfo.isMainFrame,
+                      message.frameInfo.securityOrigin.protocol == "https",
+                      message.frameInfo.securityOrigin.host == "sobotec-stream.sobotec-allround.workers.dev",
+                      let rows = message.body as? [[String: String]] else { return }
+                let media = rows.prefix(2000).compactMap { row -> CarPlayMedia? in
+                    guard let title = row["title"], let raw = row["url"],
+                          let url = URL(string: raw), url.scheme == "https", url.host != nil,
+                          url.user == nil, url.password == nil,
+                          let category = row["category"],
+                          ["Live-TV", "Filme", "Serien", "Favoriten"].contains(category) else { return nil }
+                    return CarPlayMedia(title: String(title.prefix(200)), url: raw, category: category)
+                }
+                Task { @MainActor in CarPlayLibrary.shared.merge(media) }
+                return
+            }
             if message.name == "novaCarPlayMedia" {
                 guard message.frameInfo.isMainFrame,
                       message.frameInfo.securityOrigin.protocol == "https",
