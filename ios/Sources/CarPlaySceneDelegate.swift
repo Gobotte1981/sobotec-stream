@@ -24,6 +24,9 @@ final class CarPlayLibrary {
 @MainActor
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     private var player: AVPlayer?
+    private var timeObserver: Any?
+    private var commandTargets: [(MPRemoteCommand, Any)] = []
+    private var mediaTitle = ""
     private var interfaceController: CPInterfaceController?
     private var sessionConfiguration: CPSessionConfiguration?
 
@@ -84,17 +87,59 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
         } catch { return }
-        player?.pause()
+        clearPlayback()
+        mediaTitle = media.title
         player = AVPlayer(url: url)
         player?.allowsExternalPlayback = true
         player?.play()
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: media.title]
+        updateNowPlaying()
+        let center = MPRemoteCommandCenter.shared()
+        commandTargets = [
+            (center.playCommand, center.playCommand.addTarget { [weak self] _ in
+                Task { @MainActor in self?.player?.play(); self?.updateNowPlaying() }
+                return .success
+            }),
+            (center.pauseCommand, center.pauseCommand.addTarget { [weak self] _ in
+                Task { @MainActor in self?.player?.pause(); self?.updateNowPlaying() }
+                return .success
+            }),
+            (center.changePlaybackPositionCommand, center.changePlaybackPositionCommand.addTarget { [weak self] event in
+                guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+                let position = event.positionTime
+                Task { @MainActor in self?.player?.seek(to: CMTime(seconds: position, preferredTimescale: 600)) }
+                return .success
+            })
+        ]
+        timeObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.updateNowPlaying() }
+        }
+        interfaceController?.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
+    }
+
+    private func updateNowPlaying() {
+        guard let player = player else { return }
+        var info: [String: Any] = [MPMediaItemPropertyTitle: mediaTitle, MPNowPlayingInfoPropertyPlaybackRate: player.rate]
+        let elapsed = player.currentTime().seconds
+        let duration = player.currentItem?.duration.seconds ?? .nan
+        if elapsed.isFinite { info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed }
+        if duration.isFinite && duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = duration.isFinite && duration > 0
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func clearPlayback() {
+        if let observer = timeObserver { player?.removeTimeObserver(observer) }
+        timeObserver = nil
+        for (command, target) in commandTargets { command.removeTarget(target) }
+        commandTargets.removeAll()
+        player?.pause()
+        player = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didDisconnect interfaceController: CPInterfaceController) {
-        player?.pause()
-        player = nil
+        clearPlayback()
         self.interfaceController = nil
         sessionConfiguration = nil
     }
