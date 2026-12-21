@@ -13,16 +13,21 @@ struct CarPlayMedia: Codable {
 final class CarPlayLibrary {
     static let shared = CarPlayLibrary()
     private(set) var items: [CarPlayMedia] = []
+    func merge(_ incoming: [CarPlayMedia]) {
+        var seen = Set<String>()
+        items = (items + incoming).filter { seen.insert($0.category + "|" + $0.url).inserted }
+        if items.count > 4000 { items = Array(items.prefix(4000)) }
+    }
     func remember(_ item: CarPlayMedia) {
         items.removeAll { $0.url == item.url }
         items.insert(item, at: 0)
-        if items.count > 100 { items.removeLast() }
+        if items.count > 4000 { items.removeLast() }
     }
 }
 
 
 @MainActor
-final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate {
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
@@ -33,7 +38,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didConnect interfaceController: CPInterfaceController) {
         self.interfaceController = interfaceController
-        let configuration = CPSessionConfiguration(delegate: nil)
+        let configuration = CPSessionConfiguration(delegate: self)
         sessionConfiguration = configuration
         let status: String
         #if compiler(>=6.4)
@@ -113,6 +118,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         timeObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
             Task { @MainActor in self?.updateNowPlaying() }
         }
+        #if compiler(>=6.4)
+        if #available(iOS 27.3, *) { return }
+        #endif
         interfaceController?.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
     }
 
