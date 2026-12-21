@@ -7,10 +7,28 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Select video-capable Xcode SDK
+        run: |
+          python3 - <<'PY'
+          import glob, subprocess, re
+          candidates = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              dev = app + '/Contents/Developer'
+              import os
+              env = dict(os.environ, DEVELOPER_DIR=dev)
+              p = subprocess.run(['xcrun','--sdk','iphoneos','--show-sdk-version'], env=env, capture_output=True, text=True)
+              version = p.stdout.strip()
+              if p.returncode == 0 and re.fullmatch(r'\d+(\.\d+)*', version):
+                  candidates.append((tuple(map(int,version.split('.'))),dev))
+          if not candidates or max(candidates)[0] < (27,3):
+              raise SystemExit('CarPlay video requires iOS SDK 27.3 or newer; no compatible Xcode installed')
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write('DEVELOPER_DIR='+max(candidates)[1]+'\n')
+          PY
       - name: Prepare project
         run: |
           brew install xcodegen
