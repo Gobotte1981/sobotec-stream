@@ -19,6 +19,7 @@ struct NovaWebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .default()
         config.userContentController.add(context.coordinator, name: "novaMPV")
+        config.userContentController.add(context.coordinator, name: "novaCarPlayMedia")
         let server = URL(string: "https://sobotec-stream.sobotec-allround.workers.dev/")!
         if let file = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web"),
            let html = try? String(contentsOf: file, encoding: .utf8),
@@ -46,10 +47,26 @@ struct NovaWebView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Bridge) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "novaMPV")
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "novaCarPlayMedia")
     }
     final class Bridge: NSObject, WKScriptMessageHandler {
         weak var web: WKWebView?
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "novaCarPlayMedia" {
+                guard message.frameInfo.isMainFrame,
+                      message.frameInfo.securityOrigin.protocol == "https",
+                      message.frameInfo.securityOrigin.host == "sobotec-stream.sobotec-allround.workers.dev",
+                      let body = message.body as? [String: String],
+                      let title = body["title"], let raw = body["url"],
+                      let url = URL(string: raw), url.scheme == "https",
+                      url.user == nil, url.password == nil,
+                      let category = body["category"],
+                      ["Live-TV", "Filme", "Serien", "Favoriten"].contains(category) else { return }
+                Task { @MainActor in
+                    CarPlayLibrary.shared.remember(CarPlayMedia(title: String(title.prefix(200)), url: raw, category: category))
+                }
+                return
+            }
             guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https",
                   message.frameInfo.securityOrigin.host == "sobotec-stream.sobotec-allround.workers.dev",
                   let body = message.body as? [String: String], let raw = body["url"],
