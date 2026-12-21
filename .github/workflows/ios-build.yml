@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +25,11 @@ jobs:
               if p.returncode == 0 and re.fullmatch(r'\d+(\.\d+)*', version):
                   candidates.append((tuple(map(int,version.split('.'))),dev))
           print('Installed iOS SDKs:', candidates)
-          if not candidates:
-              raise SystemExit('No usable iOS SDK installed')
+          if not candidates or max(candidates)[0] < (27,0):
+              raise SystemExit('No iOS 27 SDK installed; cannot produce video-enabled IPA')
           print('Selected SDK:', max(candidates)[0])
           if max(candidates)[0] < (27,3):
-              print('::warning::Building compatibility IPA; CarPlay video API may be unavailable')
+              print('::warning::SDK 27.x selected; compiler must verify CarPlay API availability')
           with open(os.environ['GITHUB_ENV'],'a') as f:
               f.write('DEVELOPER_DIR='+max(candidates)[1]+'\n')
           PY
