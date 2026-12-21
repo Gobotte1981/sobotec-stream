@@ -25,13 +25,18 @@ jobs:
               if p.returncode == 0 and re.fullmatch(r'\d+(\.\d+)*', version):
                   candidates.append((tuple(map(int,version.split('.'))),dev))
           print('Installed iOS SDKs:', candidates)
-          if not candidates or max(candidates)[0] < (27,0):
-              raise SystemExit('No iOS 27 SDK installed; cannot produce video-enabled IPA')
-          print('Selected SDK:', max(candidates)[0])
-          if max(candidates)[0] < (27,3):
-              print('::warning::SDK 27.x selected; compiler must verify CarPlay API availability')
+          compatible = []
+          for version, dev in sorted(candidates, reverse=True):
+              env = dict(os.environ, DEVELOPER_DIR=dev)
+              probe = subprocess.run(['xcrun','--sdk','iphoneos','swiftc','-typecheck','-target','arm64-apple-ios16.0','-'], input='import CarPlay\n@available(iOS 27.3, *)\nfunc probe(_ c: CPSessionConfiguration) { _ = c.supportsVideoPlayback; _ = CPPlaybackConfiguration.self }\n', text=True, capture_output=True, env=env)
+              print('CarPlay API probe', version, probe.returncode, probe.stderr[-1500:])
+              if probe.returncode == 0:
+                  compatible.append((version, dev))
+                  break
+          if not compatible:
+              raise SystemExit('No installed SDK exposes the required CarPlay video symbols')
           with open(os.environ['GITHUB_ENV'],'a') as f:
-              f.write('DEVELOPER_DIR='+max(candidates)[1]+'\n')
+              f.write('DEVELOPER_DIR='+compatible[0][1]+'\n')
           PY
       - name: Prepare project
         run: |
