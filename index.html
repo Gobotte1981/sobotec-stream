@@ -530,6 +530,8 @@ $('mpvCopy').onclick=async()=>{
  catch{if(current!==original)return;const input=$('mpvManualUrl');input.value=media.url;input.hidden=false;input.focus();input.select();mpvStatus('Stream-Adresse markieren und kopieren.')}
 };
 function play(m,requested=m.type==='Live-TV'?tvPlayerPreference:'auto',externalLaunch=true){
+ try{const media=externalMedia(m);if(media){const t=String(m.type||'').toLowerCase();const category=t==='live-tv'?'Live-TV':['series','serie','serien','tv','show','tvshow'].includes(t)?'Serien':'Filme';window.webkit?.messageHandlers?.novaCarPlayMedia?.postMessage({...media,category})}}catch(e){console.debug('CarPlay library',e)}
+
  const origin=page==='player'?playerReturn:page;stop();current=m;playerReturn=origin;playerRequested=Object.hasOwn(tvPlayerNames,requested)?requested:'auto';show('player');$('playing').textContent=m.title;
  playerTried=new Set();playerBlocked=false;updateMpvPanel();startSelected(m,chooseStartMode(m,playerRequested),{externalLaunch});
 }
